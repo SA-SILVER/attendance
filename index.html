@@ -1,0 +1,4025 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Network lock: the page may load nothing from outside and may talk to one
+     outside address only - GitHub's API, used for the encrypted sync and nothing else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#185abd">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>דוח נוכחות</title>
+<style>
+  :root{
+    --bg:#f3f2f1;
+    --surface:#ffffff;
+    --border:#e1dfdd;
+    --border-strong:#c8c6c4;
+    --text:#201f1e;
+    --text-secondary:#605e5c;
+    --accent:#185abd;
+    --accent-dark:#0f3f8a;
+    --accent-bg:#eaf1fc;
+    --green:#107c41;
+    --green-bg:#e6f4ea;
+    --amber:#986f0b;
+    --amber-bg:#fdf3dc;
+    --red:#a4262c;
+    --red-bg:#fdecea;
+    --purple:#5c2e91;
+    --purple-bg:#f2ecf9;
+    --radius:6px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:"Segoe UI","Rubik","Noto Sans Hebrew","Arial Hebrew",Arial,sans-serif;
+    font-size:15px;
+    line-height:1.45;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .page{
+    max-width:520px;
+    margin:0 auto;
+    padding:14px 14px 40px;
+  }
+  h1{
+    font-size:18px;
+    font-weight:600;
+    margin:4px 2px 12px;
+    color:var(--text);
+  }
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:14px;
+    margin-bottom:12px;
+  }
+  .card-title{
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-secondary);
+    margin:0 0 10px;
+  }
+
+  /* today header */
+  .today-row{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:6px 14px;
+  }
+  .today-greg{
+    font-size:22px;
+    font-weight:600;
+  }
+  .today-weekday{
+    font-size:13px;
+    color:var(--text-secondary);
+    font-weight:400;
+  }
+  .today-heb{
+    font-size:14px;
+    color:var(--accent-dark);
+    font-weight:500;
+  }
+  .holiday-badge{
+    display:inline-block;
+    margin-top:8px;
+    padding:4px 10px;
+    border-radius:4px;
+    background:var(--red-bg);
+    color:var(--red);
+    font-size:12.5px;
+    font-weight:600;
+  }
+
+  /* form */
+  label{
+    display:block;
+    font-size:12.5px;
+    color:var(--text-secondary);
+    margin:10px 0 4px;
+  }
+  label:first-of-type{margin-top:0;}
+  input[type=date], input[type=time], input[type=text], input[type=number], input[type=password], select, textarea{
+    width:100%;
+    font-family:inherit;
+    font-size:15px;
+    padding:9px 10px;
+    border:1px solid var(--border-strong);
+    border-radius:var(--radius);
+    background:#fff;
+    color:var(--text);
+  }
+  input:focus, select:focus, textarea:focus{
+    outline:2px solid var(--accent);
+    outline-offset:-1px;
+    border-color:var(--accent);
+  }
+  textarea{resize:vertical;min-height:60px;}
+  .date-heb-preview{
+    font-size:12.5px;
+    color:var(--accent-dark);
+    margin-top:4px;
+  }
+  .date-holiday-preview{
+    font-size:12.5px;
+    color:var(--red);
+    margin-top:2px;
+    font-weight:600;
+  }
+  .row2{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+  }
+  .type-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+  }
+  .type-btn{
+    border:1px solid var(--border-strong);
+    background:#fff;
+    border-radius:var(--radius);
+    padding:9px 6px;
+    font-size:13.5px;
+    text-align:center;
+    color:var(--text);
+    cursor:pointer;
+  }
+  .type-btn.active{
+    background:var(--accent-bg);
+    border-color:var(--accent);
+    color:var(--accent-dark);
+    font-weight:600;
+  }
+  /* detail lines (one row per client) */
+  .line-row{
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:8px;
+    margin-bottom:8px;
+    background:#fcfcfc;
+  }
+  .line-head{
+    display:grid;
+    grid-template-columns:1fr 78px 30px;
+    gap:6px;
+    align-items:center;
+  }
+  .line-head input{margin:0;}
+  .client-box{position:relative;}
+  .client-box input{width:100%;padding-left:28px;}
+  .line-kind-box{margin-top:6px;}
+  .line-locked .client-box input,
+  .line-locked .line-hours{
+    background:#eceff3;
+    color:var(--text-secondary);
+    cursor:not-allowed;
+  }
+  .line-locked .client-arrow{display:none;}
+  .lines-lock-hint{
+    display:none;
+    font-size:12px;
+    color:var(--text-secondary);
+    background:var(--row-alt,#f5f6f8);
+    border-radius:var(--radius);
+    padding:7px 9px;
+    margin:2px 0 8px;
+  }
+  .client-arrow{
+    position:absolute;
+    left:2px;
+    top:50%;
+    transform:translateY(-50%);
+    width:24px;
+    height:28px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:10px;
+    color:var(--text-secondary);
+    cursor:pointer;
+    user-select:none;
+  }
+  .client-menu{
+    display:none;
+    position:absolute;
+    top:calc(100% + 2px);
+    right:0;
+    left:0;
+    background:#fff;
+    border:1px solid var(--border-strong);
+    border-radius:var(--radius);
+    max-height:190px;
+    overflow-y:auto;
+    z-index:30;
+    box-shadow:0 4px 14px rgba(0,0,0,0.12);
+  }
+  .client-menu.open{display:block;}
+  .client-menu div{
+    padding:9px 10px;
+    font-size:14px;
+    cursor:pointer;
+    border-bottom:1px solid var(--border);
+  }
+  .client-menu div:last-child{border-bottom:none;}
+  .client-menu div:active,.client-menu div:hover{background:#f1f4f9;}
+  .client-menu .client-empty{color:var(--text-secondary);cursor:default;}
+  .line-row textarea{
+    min-height:38px;
+    margin-top:6px;
+    font-size:14px;
+  }
+  .line-del{
+    border:1px solid var(--border-strong);
+    background:#fff;
+    border-radius:var(--radius);
+    height:36px;
+    font-size:16px;
+    line-height:1;
+    color:var(--text-secondary);
+    cursor:pointer;
+    padding:0;
+  }
+  .add-line{
+    display:inline-block;
+    font-size:13px;
+    color:var(--accent-dark);
+    cursor:pointer;
+    margin-top:2px;
+  }
+  .alloc-status{
+    font-size:12.5px;
+    margin-top:8px;
+    font-weight:600;
+  }
+  .alloc-ok{color:var(--green);}
+  .alloc-partial{color:var(--amber);}
+  .alloc-over{color:var(--red);}
+  .rec-line{
+    font-size:12.5px;
+    color:var(--text-secondary);
+    margin-top:3px;
+    word-break:break-word;
+  }
+  .rec-line b{color:var(--text);}
+  .backup-reminder{
+    display:none;
+    font-size:12.5px;
+    font-weight:600;
+    color:var(--amber);
+    background:var(--amber-bg);
+    border-radius:var(--radius);
+    padding:8px 10px;
+    margin-bottom:10px;
+  }
+  .list-subtitle{
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-secondary);
+    margin:12px 0 2px;
+  }
+  .view-switch{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:6px;
+    margin:4px 0 10px;
+  }
+  .view-btn{
+    border:1px solid var(--border-strong);
+    background:#fff;
+    border-radius:var(--radius);
+    padding:7px 4px;
+    font-size:12.5px;
+    text-align:center;
+    cursor:pointer;
+    color:var(--text);
+  }
+  .view-btn.active{
+    background:var(--accent-bg);
+    border-color:var(--accent);
+    color:var(--accent-dark);
+    font-weight:600;
+  }
+  .group{
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    margin-bottom:8px;
+    overflow:hidden;
+  }
+  .group-head{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:8px 10px;
+    background:var(--accent-bg);
+  }
+  .group-head .client-name{font-weight:700;color:var(--accent-dark);}
+  .group-head .client-hours{font-weight:700;color:var(--accent-dark);}
+  .group-item{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:6px 10px 6px 10px;
+    padding-inline-start:22px;
+    border-top:1px solid var(--border);
+    font-size:13px;
+  }
+  .group-item .client-name{font-size:13px;}
+  .client-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:8px 2px;
+    border-bottom:1px solid var(--border);
+  }
+  .client-row:last-child{border-bottom:none;}
+  .client-name{flex:1;min-width:0;font-size:14px;word-break:break-word;}
+  .client-hours{font-size:12.5px;color:var(--text-secondary);white-space:nowrap;}
+  .records-scope{
+    font-size:12px;
+    color:var(--text-secondary);
+    margin:-4px 0 8px;
+  }
+  .records-toggle{margin-top:8px;}
+  .link-like{
+    font-size:13px;
+    color:var(--accent-dark);
+    cursor:pointer;
+  }
+  .log-row{
+    display:flex;
+    gap:10px;
+    padding:7px 2px;
+    border-bottom:1px solid var(--border);
+    font-size:12.5px;
+    line-height:1.4;
+  }
+  .log-row:last-child{border-bottom:none;}
+  .log-time{color:var(--text-secondary);white-space:nowrap;min-width:78px;direction:ltr;text-align:right;}
+  .log-text{flex:1;min-width:0;word-break:break-word;}
+  .log-text .log-was{color:var(--text-secondary);}
+  .log-day{font-size:12px;font-weight:600;color:var(--text-secondary);margin:10px 0 2px;}
+  .log-day:first-child{margin-top:0;}
+  .log-clear{color:var(--red);margin-inline-start:14px;}
+  .rec-warn{
+    font-size:12.5px;
+    font-weight:600;
+    color:var(--red);
+    margin-top:5px;
+  }
+  /* calendar */
+  .cal-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:10px;
+  }
+  .cal-month{
+    font-size:14px;
+    font-weight:600;
+    text-align:center;
+    line-height:1.25;
+  }
+  .cal-month-heb{
+    display:block;
+    font-size:11.5px;
+    font-weight:400;
+    color:var(--accent-dark);
+  }
+  .cal-nav{
+    background:#fff;
+    border:1px solid var(--border-strong);
+    border-radius:var(--radius);
+    width:34px;
+    height:32px;
+    font-size:18px;
+    line-height:1;
+    color:var(--text);
+    cursor:pointer;
+  }
+  .cal-grid{
+    display:grid;
+    grid-template-columns:repeat(7,1fr);
+    gap:3px;
+  }
+  .cal-weekdays{
+    margin-bottom:3px;
+  }
+  .cal-weekdays div{
+    text-align:center;
+    font-size:11px;
+    color:var(--text-secondary);
+    padding:2px 0;
+  }
+  .cal-cell{
+    aspect-ratio:1;
+    border:1px solid var(--border);
+    border-radius:4px;
+    background:#fff;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:1px;
+    font-size:12.5px;
+    cursor:pointer;
+    padding:1px;
+  }
+  .cal-cell.empty{
+    border:none;
+    background:transparent;
+    cursor:default;
+  }
+  .cal-cell.shabbat{background:#fafafa;color:var(--text-secondary);}
+  .cal-cell.holiday{background:var(--red-bg);}
+  .cal-cell.today{outline:2px solid var(--accent);outline-offset:-2px;}
+  .cal-cell.selected{background:var(--accent-bg);border-color:var(--accent);}
+  .cal-daynum{font-weight:600;line-height:1;}
+  .cal-heb{font-size:8.5px;color:#9a9896;line-height:1;}
+  .cal-hours{font-size:9px;color:var(--text-secondary);line-height:1;}
+  .cal-dots{display:flex;gap:2px;height:5px;align-items:center;}
+  .dot{
+    display:inline-block;
+    width:5px;height:5px;
+    border-radius:50%;
+  }
+  .dot-work{background:var(--green);}
+  .dot-vacation{background:var(--amber);}
+  .dot-sick{background:var(--red);}
+  .dot-reserve{background:var(--purple);}
+  .dot-holiday{background:#8a6d3b;}
+  .cal-legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px 12px;
+    margin-top:10px;
+    font-size:11.5px;
+    color:var(--text-secondary);
+  }
+  .cal-legend span{display:flex;align-items:center;gap:4px;}
+
+  .type-hint{
+    font-size:11.5px;
+    color:var(--text-secondary);
+    margin:-2px 0 8px;
+  }
+  .form-warn{
+    display:none;
+    font-size:13px;
+    color:var(--red);
+    background:var(--red-bg);
+    border-radius:var(--radius);
+    padding:9px 10px;
+    margin:10px 0;
+  }
+  .form-warn ul{margin:0;padding-inline-start:18px;}
+  .form-warn li{margin:2px 0;}
+  .field-warn{border-color:#e8a3a6 !important;}
+  .already-saved{
+    display:none;
+    margin-top:10px;
+    padding:8px 10px;
+    background:var(--red-bg);
+    border:1px solid #f3c9c7;
+    border-radius:var(--radius);
+    font-size:12.5px;
+    color:var(--red);
+  }
+  .already-saved a{
+    color:var(--red);
+    font-weight:600;
+    text-decoration:underline;
+    cursor:pointer;
+  }
+  .backup-note{
+    font-size:12.5px;
+    color:var(--text-secondary);
+    margin-bottom:2px;
+  }
+  .backup-msg{
+    font-size:12.5px;
+    margin-top:8px;
+    display:none;
+  }
+  .hours-preview{
+    font-size:13px;
+    color:var(--text-secondary);
+    margin-top:6px;
+  }
+  .hours-preview b{color:var(--green);}
+  .btn{
+    display:inline-block;
+    width:100%;
+    text-align:center;
+    padding:10px 12px;
+    border-radius:var(--radius);
+    border:none;
+    font-size:14.5px;
+    font-weight:600;
+    cursor:pointer;
+    margin-top:12px;
+  }
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-primary:active{background:var(--accent-dark);}
+  .btn-secondary{background:#fff;border:1px solid var(--border-strong);color:var(--text);}
+  .btn-row{display:flex;gap:8px;}
+  .btn-row .btn{margin-top:12px;}
+  .cancel-edit{
+    display:none;
+    text-align:center;
+    font-size:12.5px;
+    color:var(--text-secondary);
+    margin-top:8px;
+    cursor:pointer;
+    text-decoration:underline;
+  }
+
+  /* records list */
+  .rec{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:10px;
+    padding:10px 0;
+    border-bottom:1px solid var(--border);
+  }
+  .rec:last-child{border-bottom:none;}
+  .rec-group{background:var(--purple-bg);border-radius:var(--radius);padding:10px;border-bottom:none;margin:6px 0;}
+  .rec-group .link-like{font-size:12.5px;}
+  .rec-group-days{border-inline-start:3px solid var(--purple-bg);padding-inline-start:10px;margin-bottom:6px;}
+  .rec-group-days .rec{padding:6px 0;}
+  .rec-main{flex:1;min-width:0;}
+  .rec-date{
+    font-size:13.5px;
+    font-weight:600;
+  }
+  .rec-sub{
+    font-size:12px;
+    color:var(--text-secondary);
+    margin-top:2px;
+  }
+  .rec-note{
+    font-size:12.5px;
+    color:var(--text-secondary);
+    margin-top:4px;
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  .tag{
+    display:inline-block;
+    font-size:11.5px;
+    font-weight:600;
+    padding:2px 8px;
+    border-radius:10px;
+    margin-top:2px;
+  }
+  .tag-work{background:var(--green-bg);color:var(--green);}
+  .tag-vacation{background:var(--amber-bg);color:var(--amber);}
+  .tag-sick, .tag-sickHalf, .tag-sickChild{background:var(--red-bg);color:var(--red);}
+  .tag-reserve{background:var(--purple-bg);color:var(--purple);}
+  .tag-home{background:#e3f3f1;color:#0b6b62;}
+  .home-input{max-width:140px;}
+  .rec-home{color:#0b6b62;font-size:12px;}
+  .dot-home{background:#0b6b62;}
+  .rec-locked{
+    font-size:12px;
+    color:var(--purple);
+    margin-top:4px;
+  }
+  .period-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:8px 2px;
+    border-bottom:1px solid var(--border);
+  }
+  .period-row:last-child{border-bottom:none;}
+  .period-main{flex:1;min-width:0;}
+  .period-dates{font-size:13.5px;font-weight:600;}
+  .period-sub{font-size:12px;color:var(--text-secondary);margin-top:2px;}
+  .form-lock{
+    display:none;
+    font-size:13px;
+    font-weight:600;
+    color:var(--purple);
+    background:var(--purple-bg);
+    border-radius:var(--radius);
+    padding:10px;
+    margin-bottom:10px;
+  }
+  .form-disabled{opacity:0.5;pointer-events:none;}
+  .sync-status{font-size:13px;line-height:1.5;}
+  .sync-status b{font-weight:600;}
+  .sync-ok{color:var(--green);}
+  .sync-busy{color:var(--text-secondary);}
+  .sync-err{color:var(--red);font-weight:600;}
+  .ltr-input{direction:ltr;text-align:left;}
+  /* a saved day is shown read-only until "עריכה" is pressed */
+  .day-locked{opacity:0.55;pointer-events:none;user-select:none;}
+  .day-locked .btn-primary{background:var(--border-strong);}
+  .lines-lock-hint a{color:var(--accent-dark);font-weight:600;text-decoration:underline;cursor:pointer;}
+  .rec-hours{
+    font-size:13px;
+    font-weight:700;
+    color:var(--green);
+    white-space:nowrap;
+  }
+  .rec-actions{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  .icon-btn{
+    background:none;
+    border:none;
+    font-size:15px;
+    cursor:pointer;
+    padding:2px 4px;
+    color:var(--text-secondary);
+  }
+  .empty-state{
+    text-align:center;
+    color:var(--text-secondary);
+    font-size:13px;
+    padding:16px 4px;
+  }
+
+  /* export */
+  .totals{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:6px 14px;
+    margin-top:10px;
+    font-size:12.5px;
+    color:var(--text-secondary);
+  }
+  .totals b{color:var(--text);}
+  .export-msg{
+    font-size:12.5px;
+    margin-top:8px;
+    color:var(--green);
+    display:none;
+  }
+  footer{
+    text-align:center;
+    font-size:11px;
+    color:var(--text-secondary);
+    margin-top:18px;
+  }
+
+  /* backup state - always visible under the title */
+  .safety{
+    display:flex;align-items:flex-start;gap:8px;
+    font-size:13px;line-height:1.45;
+    border-radius:var(--radius);
+    padding:9px 11px;margin-bottom:12px;
+    cursor:pointer;
+  }
+  .safety::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;margin-top:5px;background:currentColor;}
+  .safety-ok{color:var(--green);background:var(--green-bg);}
+  .safety-mid{color:var(--amber);background:var(--amber-bg);}
+  .safety-bad{color:var(--red);background:var(--red-bg);font-weight:600;}
+  .empty-card{display:none;border-color:#e8a3a6;}
+  .empty-card h2{font-size:16px;margin:0 0 6px;color:var(--red);}
+  .empty-card p{margin:0 0 4px;font-size:13.5px;}
+  .ver-line{margin-top:4px;}
+
+  /* ---- Desktop layout ----
+     Applies only from 1000px up, so the phone layout is untouched: below that
+     breakpoint .cols and .col are plain block divs and the cards stack exactly
+     as they did before. Card order in the markup is unchanged, so the phone
+     also keeps the same reading order. */
+  @media (min-width:1000px){
+    .page{max-width:1140px;padding:24px 24px 56px;}
+    h1{font-size:22px;margin:2px 2px 18px;}
+
+    .cols{display:flex;align-items:flex-start;gap:18px;}
+    .col{flex:1 1 0;min-width:0;}
+    .col-side{display:flex;flex-direction:column;}
+    .cal-card{order:-1;}            /* calendar to the top of the left column */
+    .card{padding:16px 18px;margin-bottom:18px;}
+    .card-title{font-size:13px;}
+
+    /* pointer-friendly touches that are meaningless on a touch screen */
+    .btn:hover{filter:brightness(0.96);}
+    .type-btn:hover{border-color:var(--accent);}
+    .cal-nav:hover{border-color:var(--accent);color:var(--accent-dark);}
+    .cal-cell:not(.empty):hover{border-color:var(--accent);}
+
+    /* inputs sized for a keyboard rather than a thumb */
+    .type-grid{grid-template-columns:repeat(3,1fr);}
+    .type-btn{padding:8px 6px;}
+    textarea{min-height:110px;}
+    .line-row textarea{min-height:44px;}
+    .line-head{grid-template-columns:1fr 100px 34px;}
+    input[type=date],input[type=time]{max-width:220px;}
+    .row2{max-width:460px;}
+
+    /* the calendar has room to breathe here */
+    .cal-cell{font-size:14px;gap:2px;padding:3px;}
+    .cal-daynum{font-size:15px;}
+    .cal-heb{font-size:10px;}
+    .cal-hours{font-size:11px;}
+    .cal-weekdays div{font-size:12px;}
+    .cal-month{font-size:15px;}
+    .cal-legend{font-size:12.5px;}
+  }
+
+  /* ---- PDF report (printed only) ---- */
+  #printReport{display:none;}
+  #printReport.pr-measure{display:block;position:fixed;top:0;left:-10000px;width:190mm;visibility:hidden;}
+  @media print{
+    @page{size:A4 portrait;margin:10mm;}
+    body.printing-report{background:#fff;}
+    body.printing-report > *:not(#printReport){display:none !important;}
+    body.printing-report #printReport{display:block;}
+  }
+    #printReport{
+      font-family:Calibri,"Segoe UI","Noto Sans Hebrew",Arial,sans-serif;
+      font-size:7.4pt;color:#000;
+      -webkit-print-color-adjust:exact;print-color-adjust:exact;
+    }
+    .pr-table{width:100%;border-collapse:collapse;table-layout:fixed;}
+    .pr-table td{padding:1pt 2pt;text-align:center;vertical-align:middle;
+      white-space:nowrap;overflow:hidden;line-height:1.3;}
+    .pr-table td.pr-wrap{white-space:normal;overflow-wrap:anywhere;}
+    .pr-table td.pr-shrink{font-size:6.3pt;}
+    .pr-table tr{page-break-inside:avoid;break-inside:avoid;}
+    .pr-gap td{height:7pt;}
+    .pr-b{border:0.6pt solid #BFBFBF;}
+    .pr-title{font-size:12pt;font-weight:700;color:#1F3864;}
+    .pr-sub{font-size:9pt;color:#605E5C;}
+    .pr-right{text-align:right !important;}
+    .pr-section{font-size:9pt;font-weight:700;color:#1F3864;text-align:right !important;padding-top:5pt !important;}
+    .pr-head{background:#185ABD;color:#fff;font-weight:700;}
+    .pr-gray{background:#F3F2F1;}
+    .pr-hol{background:#FDECEA;}
+    .pr-sum{background:#EAF1FC;font-weight:700;}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>דוח נוכחות</h1>
+  <div class="safety safety-mid" id="safety" role="status"></div>
+  <div class="card empty-card" id="emptyCard">
+    <h2>אין נתונים במכשיר הזה</h2>
+    <p>אם כבר רשמת כאן ימים, אל תרשום מחדש. קודם מחזירים אותם מהגיבוי:</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="emptySyncBtn">שחזור מהסנכרון</button>
+      <button class="btn btn-secondary" id="emptyFileBtn">שחזור מקובץ גיבוי</button>
+    </div>
+  </div>
+
+  <!-- Two-column wrappers. On phones these are plain block divs and render
+       exactly as before; only the desktop media query turns them into columns. -->
+  <div class="cols">
+  <div class="col col-main">
+
+  <!-- Today card -->
+  <div class="card">
+    <div class="today-row">
+      <div>
+        <div class="today-greg" id="todayGreg"></div>
+        <div class="today-weekday" id="todayWeekday"></div>
+      </div>
+      <div class="today-heb" id="todayHeb"></div>
+    </div>
+    <div id="todayHolidayBadge"></div>
+  </div>
+
+  <!-- Monthly summary -->
+  <div class="card">
+    <div class="card-title">סיכום חודשי</div>
+    <input type="month" id="summaryMonth">
+    <div class="totals" id="summaryTotals"></div>
+  </div>
+
+  <!-- Entry form -->
+  <div class="card">
+    <div class="card-title">רישום יום</div>
+
+    <label for="dateInput">תאריך</label>
+    <input type="date" id="dateInput">
+    <div class="date-heb-preview" id="dateHebPreview"></div>
+    <div class="date-holiday-preview" id="dateHolidayPreview"></div>
+    <div class="already-saved" id="alreadySaved"></div>
+
+    <label>סוג יום</label>
+    <div class="form-lock" id="formLock"></div>
+    <div id="formBody">
+    <div class="type-hint">אפשר לבחור "יום עבודה" יחד עם חצי יום מחלה או חופש, וגם יחד עם "מילואים"</div>
+    <div class="type-grid" id="typeGrid">
+      <div class="type-btn" data-type="work">יום עבודה</div>
+      <div class="type-btn" data-type="vacation">חופש</div>
+      <div class="type-btn" data-type="vacationHalf">חצי יום חופש</div>
+      <div class="type-btn" data-type="sick">מחלה</div>
+      <div class="type-btn" data-type="sickHalf">חצי יום מחלה</div>
+      <div class="type-btn" data-type="sickChild">מחלת ילד</div>
+      <div class="type-btn" data-type="reserve">מילואים</div>
+    </div>
+
+    <div id="reasonWrap" style="display:none">
+      <label for="vacReason">סיבת החופש</label>
+      <input type="text" id="vacReason" placeholder="למשל: אירוע משפחתי" autocomplete="off">
+    </div>
+
+    <div id="workTimeFields">
+      <div class="row2">
+        <div>
+          <label for="checkIn">שעת כניסה</label>
+          <input type="time" id="checkIn">
+        </div>
+        <div>
+          <label for="checkOut">שעת יציאה</label>
+          <input type="time" id="checkOut">
+        </div>
+      </div>
+      <div class="hours-preview" id="hoursPreview"></div>
+    </div>
+
+    <label for="homeHours">שעות עבודה מהבית</label>
+    <input type="number" id="homeHours" step="0.25" min="0" placeholder="0" class="home-input">
+    <div class="type-hint" style="margin-top:4px">נכנסות לסך השעות ולא נספרות כיום עבודה. אפשר להזין בכל יום, גם ביום עבודה, בשבת או בחופש. ביום בלי עבודה רגילה - מבטלים את הסימון "יום עבודה". ביום חופש שעבדת בו מהבית: בוחרים "חופש", ממלאים כאן את השעות, ואז אפשר לשייך אותן ללקוחות בפירוט.</div>
+
+    <label>פירוט - במה עבדתי היום</label>
+    <div class="type-hint">שורה לכל לקוח, עם השעות שהוקדשו לו</div>
+    <div id="linesWrap"></div>
+    <div class="lines-lock-hint" id="linesLockHint">ביום שאינו יום עבודה אפשר לרשום כאן תיאור בלבד. עבדת מהבית (למשל ביום חופש)? <a id="goHomeHours">מילוי שעות עבודה מהבית</a> - ואז נפתחים גם לקוח, סוג עבודה ושעות.</div>
+    <span class="add-line" id="addLineBtn">+ הוספת שורה</span>
+    <div class="alloc-status" id="allocStatus"></div>
+
+    <div class="form-warn" id="formWarn"></div>
+    <button class="btn btn-primary" id="saveBtn">שמירת יום</button>
+    <div class="cancel-edit" id="cancelEdit">ביטול עריכה</div>
+    </div><!-- /formBody -->
+  </div>
+
+  </div><!-- /col-main -->
+  <div class="col col-side">
+
+  <!-- Records list -->
+  <div class="card">
+    <div class="card-title">ימים שנרשמו</div>
+    <div class="records-scope" id="recordsScope"></div>
+    <div id="recordsList"></div>
+    <div class="records-toggle" id="recordsToggle"></div>
+  </div>
+
+  <!-- Export -->
+  <div class="card">
+    <div class="card-title">ייצוא דוח</div>
+    <label for="exportMonth">חודש</label>
+    <input type="month" id="exportMonth">
+    <div class="type-hint" style="margin-top:8px">או טווח תאריכים חופשי:</div>
+    <div class="row2">
+      <div>
+        <label for="exportFrom">מתאריך</label>
+        <input type="date" id="exportFrom">
+      </div>
+      <div>
+        <label for="exportTo">עד תאריך</label>
+        <input type="date" id="exportTo">
+      </div>
+    </div>
+    <div class="totals" id="exportTotals"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="exportBtn">ייצוא ל-Excel</button>
+      <button class="btn btn-primary" id="exportPdfBtn">ייצוא ל-PDF</button>
+    </div>
+    <div class="type-hint" style="margin-top:6px">ב-PDF ייפתח חלון הדפסה - יש לבחור "שמירה כ-PDF" במקום מדפסת.</div>
+    <div class="export-msg" id="exportMsg">הקובץ הורד בהצלחה ✓</div>
+  </div>
+
+  <!-- Backup / restore -->
+  <div class="card">
+    <div class="card-title">גיבוי ושחזור</div>
+    <div class="backup-note">קובץ גיבוי נשמר לבד בתיקיית ההורדות אחרי כל שינוי. כשהסנכרון מחובר מספיק קובץ אחד ביום. אפשר גם לשמור ידנית.</div>
+    <div class="backup-note" id="autoBackupLine"></div>
+    <div class="backup-reminder" id="backupReminder"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="backupBtn">שמירת גיבוי</button>
+      <button class="btn btn-secondary" id="restoreBtn">טעינת גיבוי</button>
+    </div>
+    <input type="file" id="restoreFile" accept=".json,application/json" style="display:none">
+    <div class="backup-msg" id="backupMsg"></div>
+  </div>
+
+  <!-- Sync between devices -->
+  <div class="card" id="syncCard">
+    <div class="card-title">סנכרון וגיבוי אוטומטי</div>
+    <div id="syncSetup">
+      <div class="backup-note">הנתונים ננעלים בסיסמה שלך בתוך המכשיר, ורק אז נשמרים במאגר פרטי בגיטהאב. גיטהאב רואה קובץ נעול בלבד. כל שינוי נשמר שם לבד. אם הנתונים נמחקים מהמכשיר, מזינים שוב את אותם פרטים והכול חוזר.</div>
+      <label for="syncOwner">שם החשבון בגיטהאב</label>
+      <input type="text" id="syncOwner" class="ltr-input" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="syncRepo">שם המאגר הפרטי לנתונים</label>
+      <input type="text" id="syncRepo" class="ltr-input" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="syncToken">מפתח גישה</label>
+      <input type="password" id="syncToken" class="ltr-input" autocomplete="off" spellcheck="false">
+      <label for="syncPass">סיסמת נעילה (12 תווים לפחות)</label>
+      <input type="password" id="syncPass" class="ltr-input" autocomplete="new-password" spellcheck="false">
+      <div class="type-hint" style="margin-top:4px">את הסיסמה אי אפשר לשחזר. אם תישכח, הנתונים במכשיר נשארים, אבל אי אפשר יהיה לפתוח את הגיבוי שבגיטהאב.</div>
+      <button class="btn btn-primary" id="syncSetupBtn">הפעלת סנכרון</button>
+    </div>
+    <div id="syncOn" style="display:none">
+      <div class="sync-status" id="syncStatus"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="syncNowBtn">סנכרון עכשיו</button>
+        <button class="btn btn-secondary" id="syncOffBtn">ניתוק המכשיר</button>
+      </div>
+    </div>
+    <div class="backup-msg" id="syncMsg"></div>
+  </div>
+
+  <!-- Reserve duty periods -->
+  <div class="card">
+    <div class="card-title">תקופות מילואים</div>
+    <div class="backup-note">כל יום בטווח יירשם כיום מילואים וייחסם לעריכה. ימים שכבר נרשמו יישארו כמו שהם.</div>
+    <div class="row2">
+      <div>
+        <label for="reserveFrom">מתאריך</label>
+        <input type="date" id="reserveFrom">
+      </div>
+      <div>
+        <label for="reserveTo">עד תאריך</label>
+        <input type="date" id="reserveTo">
+      </div>
+    </div>
+    <button class="btn btn-primary" id="addPeriodBtn">הוספת תקופה</button>
+    <div class="backup-msg" id="periodMsg"></div>
+    <div id="periodsList"></div>
+  </div>
+
+  <!-- Clients -->
+  <div class="card">
+    <div class="card-title">לקוחות וסוגי עבודה</div>
+    <div class="records-scope" id="clientsScope"></div>
+    <div class="backup-note">שינוי שם מעדכן את כל הימים שנרשמו. שם שכבר קיים ימזג את השניים.</div>
+    <div class="view-switch" id="clientsView">
+      <div class="view-btn" data-view="flat">רשימה</div>
+      <div class="view-btn" data-view="byKind">לפי סוג עבודה</div>
+      <div class="view-btn" data-view="byClient">לפי לקוח</div>
+    </div>
+    <div id="clientsFlat">
+      <div class="list-subtitle">לקוחות</div>
+      <div id="clientsList"></div>
+      <div class="list-subtitle">סוגי עבודה</div>
+      <div id="kindsList"></div>
+    </div>
+    <div id="clientsGrouped"></div>
+    <div class="records-toggle" id="clientsToggle"></div>
+  </div>
+
+  <!-- Activity log -->
+  <div class="card">
+    <div class="card-title">יומן פעולות</div>
+    <div class="backup-note">כל שמירה, מחיקה, שינוי שם, תקופת מילואים, גיבוי וייצוא נרשמים כאן, מהחדש לישן. נשמר במכשיר בלבד.</div>
+    <div id="logList"></div>
+    <div class="records-toggle" id="logToggle"></div>
+  </div>
+
+  <!-- Monthly calendar -->
+  <div class="card cal-card">
+    <div class="card-title">לוח חודשי</div>
+    <div class="cal-header">
+      <button class="cal-nav" id="calPrev" aria-label="חודש קודם">‹</button>
+      <div class="cal-month" id="calMonthLabel"></div>
+      <button class="cal-nav" id="calNext" aria-label="חודש הבא">›</button>
+    </div>
+    <div class="cal-grid cal-weekdays" id="calWeekdays"></div>
+    <div class="cal-grid" id="calDays"></div>
+    <div class="cal-legend">
+      <span><i class="dot dot-work"></i>עבודה</span>
+      <span><i class="dot dot-vacation"></i>חופש</span>
+      <span><i class="dot dot-sick"></i>מחלה</span>
+      <span><i class="dot dot-reserve"></i>מילואים</span>
+      <span><i class="dot dot-home"></i>מהבית</span>
+      <span><i class="dot dot-holiday"></i>חג</span>
+    </div>
+  </div>
+
+  </div><!-- /col-side -->
+  </div><!-- /cols -->
+
+  <footer>הנתונים נשמרים במכשיר · יוצאים ממנו רק נעולים בסיסמה שלך
+    <div class="ver-line"><span id="verLine"></span></div></footer>
+</div>
+<div id="printReport" dir="rtl"></div>
+
+<script>
+/* ===== Hebrew calendar data (Rosh Hashanah anchors, generated & verified offline) ===== */
+const HEB_META = [[5770, "2009-09-19", 355], [5771, "2010-09-09", 385], [5772, "2011-09-29", 354], [5773, "2012-09-17", 353], [5774, "2013-09-05", 385], [5775, "2014-09-25", 354], [5776, "2015-09-14", 385], [5777, "2016-10-03", 353], [5778, "2017-09-21", 354], [5779, "2018-09-10", 385], [5780, "2019-09-30", 355], [5781, "2020-09-19", 353], [5782, "2021-09-07", 384], [5783, "2022-09-26", 355], [5784, "2023-09-16", 383], [5785, "2024-10-03", 355], [5786, "2025-09-23", 354], [5787, "2026-09-12", 385], [5788, "2027-10-02", 355], [5789, "2028-09-21", 354], [5790, "2029-09-10", 383], [5791, "2030-09-28", 355], [5792, "2031-09-18", 354], [5793, "2032-09-06", 383], [5794, "2033-09-24", 355], [5795, "2034-09-14", 385], [5796, "2035-10-04", 354], [5797, "2036-09-22", 353], [5798, "2037-09-10", 385], [5799, "2038-09-30", 354], [5800, "2039-09-19", 355], [5801, "2040-09-08", 383], [5802, "2041-09-26", 354], [5803, "2042-09-15", 385], [5804, "2043-10-05", 353], [5805, "2044-09-22", 355], [5806, "2045-09-12", 384], [5807, "2046-10-01", 355], [5808, "2047-09-21", 353], [5809, "2048-09-08", 384], [5810, "2049-09-27", 355], [5811, "2050-09-17", 355], [5812, "2051-09-07", 383], [5813, "2052-09-24", 354], [5814, "2053-09-13", 385], [5815, "2054-10-03", 355], [5816, "2055-09-23", 354], [5817, "2056-09-11", 383], [5818, "2057-09-29", 355], [5819, "2058-09-19", 354], [5820, "2059-09-08", 383], [5821, "2060-09-25", 355], [5822, "2061-09-15", 385], [5823, "2062-10-05", 354], [5824, "2063-09-24", 353], [5825, "2064-09-11", 385], [5826, "2065-10-01", 354], [5827, "2066-09-20", 355], [5828, "2067-09-10", 383], [5829, "2068-09-27", 354], [5830, "2069-09-16", 355], [5831, "2070-09-06", 383], [5832, "2071-09-24", 355], [5833, "2072-09-13", 384], [5834, "2073-10-02", 355], [5835, "2074-09-22", 353], [5836, "2075-09-10", 384], [5837, "2076-09-28", 355], [5838, "2077-09-18", 355], [5839, "2078-09-08", 383], [5840, "2079-09-26", 354], [5841, "2080-09-14", 385], [5842, "2081-10-04", 355], [5843, "2082-09-24", 354], [5844, "2083-09-13", 383], [5845, "2084-09-30", 355], [5846, "2085-09-20", 354], [5847, "2086-09-09", 383], [5848, "2087-09-27", 355], [5849, "2088-09-16", 354], [5850, "2089-09-05", 385]];
+</script>
+<script>
+/* ===== Hebrew calendar engine ===== */
+const MONTHS_REGULAR = ['Tishrei','Cheshvan','Kislev','Teves','Shevat','Adar','Nissan','Iyar','Sivan','Tammuz','Av','Elul'];
+const MONTHS_LEAP    = ['Tishrei','Cheshvan','Kislev','Teves','Shevat','Adar 1','Adar 2','Nissan','Iyar','Sivan','Tammuz','Av','Elul'];
+const MONTH_HEB = {
+  'Tishrei':'תשרי','Cheshvan':'חשוון','Kislev':'כסלו','Teves':'טבת','Shevat':'שבט',
+  'Adar':'אדר','Adar 1':'אדר א׳','Adar 2':'אדר ב׳','Nissan':'ניסן','Iyar':'אייר',
+  'Sivan':'סיוון','Tammuz':'תמוז','Av':'אב','Elul':'אלול'
+};
+const WEEKDAY_HEB = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+
+const ROSH_HASHANA_TS = HEB_META.map(([hy, iso, len]) => {
+  const [y,m,d] = iso.split('-').map(Number);
+  return { hy, ts: Date.UTC(y, m-1, d), len };
+});
+
+function gregToHebrew(dateUTCms){
+  let row = null;
+  for (let i=0;i<ROSH_HASHANA_TS.length;i++){
+    const cur = ROSH_HASHANA_TS[i];
+    if (dateUTCms >= cur.ts && dateUTCms < cur.ts + cur.len*86400000){ row = cur; break; }
+  }
+  if (!row) return null;
+  const offset = Math.round((dateUTCms - row.ts)/86400000);
+  const isLeap = row.len > 370;
+  const baseline = isLeap ? 383 : 353;
+  const remainder = row.len - baseline;
+  const cheshvanLen = remainder >= 2 ? 30 : 29;
+  const kislevLen = remainder >= 1 ? 30 : 29;
+  const monthNames = isLeap ? MONTHS_LEAP : MONTHS_REGULAR;
+  const lengths = {
+    'Tishrei':30,'Cheshvan':cheshvanLen,'Kislev':kislevLen,'Teves':29,'Shevat':30,
+    'Adar':29,'Adar 1':30,'Adar 2':29,'Nissan':30,'Iyar':29,'Sivan':30,'Tammuz':29,'Av':30,'Elul':29
+  };
+  let remain = offset;
+  for (const name of monthNames){
+    const len = lengths[name];
+    if (remain < len) return { year: row.hy, month: name, day: remain+1 };
+    remain -= len;
+  }
+  return null;
+}
+
+function toHebrewNumeral(num){
+  if (num === 15) return 'ט״ו';
+  if (num === 16) return 'ט״ז';
+  const VALUES = [[400,'ת'],[300,'ש'],[200,'ר'],[100,'ק'],[90,'צ'],[80,'פ'],[70,'ע'],[60,'ס'],
+                   [50,'נ'],[40,'מ'],[30,'ל'],[20,'כ'],[10,'י'],[9,'ט'],[8,'ח'],[7,'ז'],
+                   [6,'ו'],[5,'ה'],[4,'ד'],[3,'ג'],[2,'ב'],[1,'א']];
+  let n = num, letters = '';
+  for (const [v,l] of VALUES){ while (n >= v){ letters += l; n -= v; } }
+  if (letters.length <= 1) return letters + '׳';
+  return letters.slice(0,-1) + '״' + letters.slice(-1);
+}
+
+function hebrewDateString(h){
+  if (!h) return '';
+  const dayHeb = toHebrewNumeral(h.day);
+  const monthHeb = 'ב' + MONTH_HEB[h.month];
+  const yearHeb = toHebrewNumeral(h.year % 1000);
+  return `${dayHeb} ${monthHeb} ${yearHeb}`;
+}
+
+const HOLIDAYS = [
+  {month:'Tishrei', day:1, name:"א' ראש השנה"},
+  {month:'Tishrei', day:2, name:"ב' ראש השנה"},
+  {month:'Tishrei', day:10, name:'יום כיפור'},
+  {month:'Tishrei', day:15, name:"א' סוכות"},
+  {month:'Tishrei', day:22, name:'שמיני עצרת / שמחת תורה'},
+  {month:'Nissan', day:15, name:"א' פסח"},
+  {month:'Nissan', day:21, name:"שביעי של פסח"},
+  {month:'Sivan', day:6, name:'שבועות'}
+];
+const DAY_MS = 86400000;
+const INDEPENDENCE_DAY = { name: 'יום העצמאות' };
+
+/* Yom Ha'atzmaut is 5 Iyar, which can only fall on Mon / Wed / Fri / Sat.
+   It is moved so it never touches Shabbat:  Fri, Sat -> the Thursday before;
+   Mon -> Tuesday;  Wed -> stays.  Yom HaZikaron is always the day before.
+   Given a date near 5 Iyar, returns the observed day (ms), else null. */
+function observedIndependenceDay(ms){
+  for (let k = -3; k <= 3; k++){
+    const t = ms + k * DAY_MS;
+    const h = gregToHebrew(t);
+    if (h && h.month === 'Iyar' && h.day === 5){
+      const wd = new Date(t).getUTCDay();
+      if (wd === 5) return t - DAY_MS;        // Friday   -> Thursday
+      if (wd === 6) return t - 2 * DAY_MS;    // Saturday -> Thursday
+      if (wd === 1) return t + DAY_MS;        // Monday   -> Tuesday
+      return t;
+    }
+  }
+  return null;
+}
+function isIndependenceDay(ms){ return observedIndependenceDay(ms) === ms; }
+
+/* Yom HaShoah is 27 Nissan, which can only fall on Fri / Sun / Tue / Thu.
+   It is moved off the weekend edges:  Fri -> Thursday;  Sun -> Monday. */
+function observedHolocaustDay(ms){
+  for (let k = -2; k <= 2; k++){
+    const t = ms + k * DAY_MS;
+    const h = gregToHebrew(t);
+    if (h && h.month === 'Nissan' && h.day === 27){
+      const wd = new Date(t).getUTCDay();
+      if (wd === 5) return t - DAY_MS;   // Friday -> Thursday
+      if (wd === 0) return t + DAY_MS;   // Sunday -> Monday
+      return t;
+    }
+  }
+  return null;
+}
+function isHolocaustDay(ms){ return observedHolocaustDay(ms) === ms; }
+function isMemorialDay(ms){ return observedIndependenceDay(ms + DAY_MS) === ms + DAY_MS; }
+
+/* ms is optional: without it the moving holiday (Yom Ha'atzmaut) can't be found */
+function getHoliday(h, ms){
+  if (!h) return null;
+  const fixed = HOLIDAYS.find(x => x.month === h.month && x.day === h.day);
+  if (fixed) return fixed;
+  if (ms != null && isIndependenceDay(ms)) return INDEPENDENCE_DAY;
+  return null;
+}
+
+function isHanukkah(ms){
+  // the 8 days starting 25 Kislev - counted back, so Kislev's length doesn't matter
+  for (let k = 0; k < 8; k++){
+    const h = gregToHebrew(ms - k * DAY_MS);
+    if (h && h.month === 'Kislev' && h.day === 25) return true;
+  }
+  return false;
+}
+function isTishaBav(ms){
+  const h = gregToHebrew(ms);
+  if (!h || h.month !== 'Av') return false;
+  const wd = new Date(ms).getUTCDay();
+  if (h.day === 9)  return wd !== 6;   // on Shabbat it is postponed...
+  if (h.day === 10) return wd === 0;   // ...to Sunday
+  return false;
+}
+
+/* Text for the Excel "הערות" column: the holiday itself plus days that are
+   worth noting at work (chol hamoed, eves, etc). Informational only - none of
+   this is read by any formula. */
+function dayNotes(ms){
+  const h = gregToHebrew(ms);
+  if (!h) return '';
+  const m = h.month, d = h.day;
+  const notes = [];
+  const hol = getHoliday(h, ms);
+  if (hol) notes.push(hol.name);
+  if (m === 'Elul'    && d === 29) notes.push('ערב ראש השנה');
+  if (m === 'Tishrei' && d === 9)  notes.push('ערב יום כיפור');
+  if (m === 'Tishrei' && d === 14) notes.push('ערב סוכות');
+  if (m === 'Tishrei' && d >= 16 && d <= 20) notes.push('חול המועד סוכות');
+  if (m === 'Tishrei' && d === 21) notes.push('הושענא רבה');
+  if (isHanukkah(ms)) notes.push('חנוכה');
+  if (d === 14 && (m === 'Adar' || m === 'Adar 2')) notes.push('פורים');
+  if (m === 'Nissan'  && d === 14) notes.push('ערב פסח');
+  if (m === 'Nissan'  && d >= 16 && d <= 20) notes.push('חול המועד פסח');
+  if (isHolocaustDay(ms)) notes.push('יום השואה');
+  if (isMemorialDay(ms)) notes.push('יום הזיכרון');
+  if (m === 'Sivan'   && d === 5)  notes.push('ערב שבועות');
+  if (isTishaBav(ms)) notes.push('תשעה באב');
+  return notes.join(' · ');
+}
+
+/* date helpers - dates handled as UTC midnight to avoid TZ drift */
+function dateStrToUTC(dateStr){ // 'YYYY-MM-DD' -> ms
+  const [y,m,d] = dateStr.split('-').map(Number);
+  return Date.UTC(y, m-1, d);
+}
+function utcToDateStr(ms){
+  const d = new Date(ms);
+  const y = d.getUTCFullYear(), m = String(d.getUTCMonth()+1).padStart(2,'0'), day = String(d.getUTCDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function formatGregHe(dateStr){
+  const [y,m,d] = dateStr.split('-');
+  return `${d}/${m}/${y}`;
+}
+function weekdayHe(dateStr){
+  const ms = dateStrToUTC(dateStr);
+  return WEEKDAY_HEB[new Date(ms).getUTCDay()];
+}
+
+/* ===== App state ===== */
+const STORAGE_KEY = 'attendanceRecords_v1';
+var AUTO_KEY = 'attendanceAutoBackup_v1', autoReady = false, autoTimer = null;
+let records = {};
+try { records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch(e){ records = {}; }
+/* ---- Change tracking (for sync) ----
+   Every day carries `u`, the time it last changed. Deleting a day leaves a
+   small marker (date -> time) so the deletion reaches the other device too.
+   saveRecords() compares each day with how it looked at the last save, so every
+   path that changes data (form, periods, renames, restore) is stamped without
+   having to remember to do it. */
+const DELETED_KEY = 'attendanceDeleted_v1';
+let deletedDays = {};
+try { deletedDays = JSON.parse(localStorage.getItem(DELETED_KEY) || '{}') || {}; } catch(e){ deletedDays = {}; }
+if (typeof deletedDays !== 'object' || Array.isArray(deletedDays)) deletedDays = {};
+function recContent(rec){ const { u, ...rest } = rec; return JSON.stringify(rest); }
+let savedSnapshot = {};
+for (const d in records) savedSnapshot[d] = recContent(records[d]);
+
+/* Returns false if the browser refused to store (quota full, storage blocked).
+   Callers must not report success without checking.
+   fromSync: the data came from the other device - keep its stamps as they are. */
+function saveRecords(opts){
+  const fromSync = !!(opts && opts.fromSync);
+  let changed = false;
+  if (!fromSync){
+    const now = Date.now();
+    for (const d in records){
+      if (savedSnapshot[d] !== recContent(records[d])){ records[d].u = now; delete deletedDays[d]; changed = true; }
+    }
+    for (const d in savedSnapshot) if (!(d in records)){ deletedDays[d] = now; changed = true; }
+  }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    localStorage.setItem(DELETED_KEY, JSON.stringify(deletedDays));
+  } catch(err){
+    alert('השמירה נכשלה - ייתכן שאחסון הדפדפן מלא או חסום.\n\nהנתונים שהזנת עדיין מוצגים על המסך אך לא נשמרו במכשיר. מומלץ לשמור גיבוי ולפנות מקום.');
+    return false;
+  }
+  savedSnapshot = {};
+  for (const d in records) savedSnapshot[d] = recContent(records[d]);
+  if (changed){ scheduleSync(); scheduleAutoBackup(); }
+  return true;
+}
+
+/* ---- Activity log ----
+   Every change made in the app is written here as one plain line, newest last
+   in storage and newest first on screen. Kept on the device only, capped so it
+   never grows without limit. Writing to it is best-effort: a full storage must
+   never stop the real save that is being logged. */
+const LOG_KEY = 'attendanceLog_v1';
+const LOG_MAX = 500;
+let actionLog = [];
+try { actionLog = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch(err){ actionLog = []; }
+if (!Array.isArray(actionLog)) actionLog = [];
+function saveLog(){
+  if (actionLog.length > LOG_MAX) actionLog = actionLog.slice(-LOG_MAX);
+  try { localStorage.setItem(LOG_KEY, JSON.stringify(actionLog)); } catch(err){}
+}
+function daysHe(n){ return n === 1 ? 'יום אחד' : `${n} ימים`; }
+function logAction(text){
+  actionLog.push({ t: new Date().toISOString(), s: String(text) });
+  saveLog();
+  if (typeof renderLog === 'function') renderLog();
+}
+/* ===== Sync between devices =====
+   Privacy design:
+   - The data is locked (AES-256-GCM) inside the device with a key made from the
+     user's password (PBKDF2-SHA256, 600,000 rounds). Only the locked file leaves
+     the device; the password itself is never stored or sent anywhere.
+   - The locked file lives in a PRIVATE GitHub repository of the user's own,
+     reached with an access key limited to that one repository.
+   - The page is allowed to contact api.github.com only (see the CSP in <head>).
+   Merging: per day, the newest change wins; a deletion counts as a change. */
+var SYNC_KEY = 'attendanceSync_v1';
+var SYNC_FILE = 'attendance-sync.json';
+var SYNC_ROUNDS = 600000;
+var syncCfg = null;
+try { syncCfg = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); } catch(e){ syncCfg = null; }
+if (!syncCfg || typeof syncCfg !== 'object' || !syncCfg.key || !syncCfg.token) syncCfg = null;
+var syncTimer = null, syncBusy = false, syncAgain = false, syncReady = false;
+var syncLastError = null;
+
+function SyncError(code){ this.code = code; }
+function persistSyncCfg(){
+  try { localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg)); } catch(e){}
+}
+function b64FromBytes(bytes){
+  const a = new Uint8Array(bytes);
+  let s = '';
+  for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function bytesFromB64(b64){
+  const s = atob(String(b64 || '').replace(/\s/g, ''));
+  const a = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  return a;
+}
+async function deriveKeyRaw(password, saltBytes){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name:'PBKDF2', salt:saltBytes, iterations:SYNC_ROUNDS, hash:'SHA-256' }, base, 256);
+  return b64FromBytes(bits);
+}
+function aesKey(rawB64){
+  return crypto.subtle.importKey('raw', bytesFromB64(rawB64), 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+async function encryptState(obj){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await aesKey(syncCfg.key);
+  const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
+  return JSON.stringify({ app:'attendance-sync', v:1, salt:syncCfg.salt, iv:b64FromBytes(iv), data:b64FromBytes(ct) });
+}
+async function decryptFile(file, rawB64){
+  const key = await aesKey(rawB64);
+  const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv:bytesFromB64(file.iv) }, key, bytesFromB64(file.data));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
+/* ---- GitHub (one private repository, one file) ---- */
+function ghHeaders(token){
+  return { 'Authorization':'Bearer ' + token, 'Accept':'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28' };
+}
+function ghBase(cfg){
+  return `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
+}
+async function ghFetch(url, init){
+  try { return await fetch(url, init); }
+  catch(e){ throw new SyncError('net'); }
+}
+async function ghRepoInfo(cfg){
+  const r = await ghFetch(ghBase(cfg), { headers:ghHeaders(cfg.token), cache:'no-store' });
+  if (r.status === 401) throw new SyncError('auth');
+  if (r.status === 404 || r.status === 403) throw new SyncError('norepo');
+  if (!r.ok) throw new SyncError('net');
+  return r.json();
+}
+async function ghGetFile(cfg){
+  const r = await ghFetch(`${ghBase(cfg)}/contents/${SYNC_FILE}`, { headers:ghHeaders(cfg.token), cache:'no-store' });
+  if (r.status === 404) return null;
+  if (r.status === 401) throw new SyncError('auth');
+  if (r.status === 403) throw new SyncError('forbidden');
+  if (!r.ok) throw new SyncError('net');
+  const j = await r.json();
+  let file = null;
+  try { file = JSON.parse(new TextDecoder().decode(bytesFromB64(j.content))); } catch(e){ file = null; }
+  return { sha:j.sha, file };
+}
+/* false = someone else wrote in between (fetch again, merge, retry) */
+async function ghPutFile(cfg, text, sha){
+  const body = { message:'עדכון', content:b64FromBytes(new TextEncoder().encode(text)) };
+  if (sha) body.sha = sha;
+  const r = await ghFetch(`${ghBase(cfg)}/contents/${SYNC_FILE}`, {
+    method:'PUT', cache:'no-store',
+    headers:Object.assign({ 'Content-Type':'application/json' }, ghHeaders(cfg.token)),
+    body:JSON.stringify(body)
+  });
+  if (r.status === 409 || r.status === 422) return false;
+  if (r.status === 401) throw new SyncError('auth');
+  if (r.status === 403 || r.status === 404) throw new SyncError('forbidden');
+  if (!r.ok) throw new SyncError('net');
+  return true;
+}
+
+/* ---- What is synced, and how two versions are combined ---- */
+function syncState(){
+  return { v:1, records, deleted:deletedDays, periods:reservePeriods,
+           periodsDeleted:deletedPeriods, log:actionLog };
+}
+function canon(v){
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  if (v && typeof v === 'object')
+    return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
+function cleanStamps(o){
+  const out = {};
+  if (o && typeof o === 'object' && !Array.isArray(o))
+    for (const k in o) if (typeof o[k] === 'number' && isFinite(o[k]) && k.length < 40) out[k] = o[k];
+  return out;
+}
+function cleanPeriods(list){
+  const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  return (Array.isArray(list) ? list : [])
+    .filter(p => p && typeof p.id === 'string' && p.id.length < 40 && isDate(p.from) && isDate(p.to))
+    .map(p => ({ id:p.id, from:p.from, to:p.to }));
+}
+function cleanLog(list){
+  return (Array.isArray(list) ? list : [])
+    .filter(x => x && typeof x.t === 'string' && typeof x.s === 'string' && !isNaN(Date.parse(x.t)))
+    .map(x => ({ t:x.t, s:x.s }));
+}
+/* A comparable form of a state, so "nothing new on either side" is detected. */
+function normalizeState(st){
+  return {
+    records:sanitizeRecords(st && st.records && typeof st.records === 'object' ? st.records : {}).clean,
+    deleted:cleanStamps(st && st.deleted),
+    periods:cleanPeriods(st && st.periods).sort((a, b) => a.id.localeCompare(b.id)),
+    periodsDeleted:cleanStamps(st && st.periodsDeleted),
+    log:cleanLog(st && st.log).slice(-LOG_MAX)
+  };
+}
+/* Folds the other device's data into this one. Returns true if anything shown
+   on screen changed. */
+function mergeRemote(remote){
+  const r = normalizeState(remote);
+  let changed = false;
+
+  const dates = new Set([...Object.keys(records), ...Object.keys(r.records),
+                         ...Object.keys(deletedDays), ...Object.keys(r.deleted)]);
+  for (const d of dates){
+    const lr = records[d], rr = r.records[d];
+    if ((r.deleted[d] || 0) > (deletedDays[d] || 0)) deletedDays[d] = r.deleted[d];
+    const lu = lr ? (lr.u || 0) : -1, ru = rr ? (rr.u || 0) : -1;
+    let win = lr, wu = lu;
+    if (rr && (!lr || ru > lu || (ru === lu && recContent(rr) !== recContent(lr)))){ win = rr; wu = ru; }
+    const del = deletedDays[d] || 0;
+    if (win && del > 0 && del >= wu) win = null;
+    if (win !== lr){
+      if (win) records[d] = win; else delete records[d];
+      changed = true;
+    }
+  }
+
+  for (const id in r.periodsDeleted)
+    if (r.periodsDeleted[id] > (deletedPeriods[id] || 0)) deletedPeriods[id] = r.periodsDeleted[id];
+  const byId = new Map(reservePeriods.map(p => [p.id, p]));
+  for (const p of r.periods) if (!byId.has(p.id)) byId.set(p.id, p);
+  const merged = [...byId.values()].filter(p => !deletedPeriods[p.id]);
+  if (canon(merged.map(p => p.id).sort()) !== canon(reservePeriods.map(p => p.id).sort())) changed = true;
+  reservePeriods = merged;
+
+  const seen = new Set(actionLog.map(x => x.t + '|' + x.s));
+  let logAdded = false;
+  for (const x of r.log) if (!seen.has(x.t + '|' + x.s)){ actionLog.push(x); seen.add(x.t + '|' + x.s); logAdded = true; }
+  if (logAdded) actionLog.sort((a, b) => a.t.localeCompare(b.t));
+
+  saveRecords({ fromSync:true });
+  savePeriods({ fromSync:true });
+  saveLog();
+  if (logAdded) renderLog();
+  return changed;
+}
+
+/* ---- Running a sync ---- */
+function scheduleSync(delay){
+  if (!syncCfg || !syncReady) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(runSync, delay == null ? 500 : delay);
+}
+async function runSync(){
+  if (!syncCfg) return;
+  if (syncBusy){ syncAgain = true; return; }
+  if (navigator.onLine === false){ syncLastError = 'offline'; renderSync(); return; }
+  syncBusy = true; renderSync();
+  try {
+    let done = false;
+    for (let attempt = 0; attempt < 4 && !done; attempt++){
+      const got = await ghGetFile(syncCfg);
+      let remote = null;
+      if (got){
+        if (!got.file || got.file.salt !== syncCfg.salt) throw new SyncError('decrypt');
+        try { remote = await decryptFile(got.file, syncCfg.key); }
+        catch(e){ throw new SyncError('decrypt'); }
+        if (mergeRemote(remote)) refreshAll();
+      }
+      const local = syncState();
+      if (remote && canon(normalizeState(local)) === canon(normalizeState(remote))){ done = true; break; }
+      done = await ghPutFile(syncCfg, await encryptState(local), got ? got.sha : null);
+    }
+    if (!done) throw new SyncError('conflict');
+    syncCfg.last = new Date().toISOString();
+    persistSyncCfg();
+    syncLastError = null;
+  } catch(err){
+    syncLastError = (err && err.code) || 'net';
+  } finally {
+    syncBusy = false;
+    renderSync();
+    if (syncAgain){ syncAgain = false; scheduleSync(300); }
+  }
+}
+const SYNC_ERRORS = {
+  offline:'אין חיבור לאינטרנט - הסנכרון יתבצע כשהחיבור יחזור',
+  net:'אין כרגע חיבור לגיטהאב - ייעשה ניסיון נוסף אוטומטית',
+  auth:'מפתח הגישה לא תקין או שפג תוקפו - יש לנתק ולחבר מחדש עם מפתח חדש',
+  norepo:'המאגר לא נמצא. כדאי לבדוק את שם החשבון ואת שם המאגר, ושלמפתח הגישה יש גישה למאגר הזה',
+  forbidden:'למפתח הגישה אין הרשאת כתיבה למאגר',
+  decrypt:'לא ניתן לפתוח את הנתונים המסונכרנים - ייתכן שהסיסמה הוגדרה מחדש במכשיר אחר. יש לנתק ולחבר מחדש',
+  conflict:'הסנכרון לא הושלם - ייעשה ניסיון נוסף',
+  badfile:'במאגר יש קובץ שאינו של האפליקציה הזו',
+  'public':'המאגר הזה ציבורי. לנתונים חייבים מאגר פרטי (Private)',
+  nocrypto:'הדפדפן הזה לא תומך בנעילת נתונים'
+};
+function renderSync(){
+  const setup = document.getElementById('syncSetup');
+  if (!setup) return;
+  renderSafety();
+  const on = document.getElementById('syncOn');
+  setup.style.display = syncCfg ? 'none' : 'block';
+  on.style.display = syncCfg ? 'block' : 'none';
+  if (!syncCfg) return;
+  const st = document.getElementById('syncStatus');
+  const where = `מחובר למאגר <b><bdi>${escapeHtml(syncCfg.owner)}/${escapeHtml(syncCfg.repo)}</bdi></b>`;
+  let line;
+  if (syncBusy) line = '<span class="sync-busy">מסנכרן...</span>';
+  else if (syncLastError) line = `<span class="sync-err">${escapeHtml(SYNC_ERRORS[syncLastError] || SYNC_ERRORS.net)}</span>`;
+  else if (syncCfg.last){
+    const d = new Date(syncCfg.last), two = n => String(n).padStart(2, '0');
+    const sameDay = d.toDateString() === new Date().toDateString();
+    const when = (sameDay ? 'היום' : `${two(d.getDate())}/${two(d.getMonth() + 1)}`) + ` ${two(d.getHours())}:${two(d.getMinutes())}`;
+    line = `<span class="sync-ok">סונכרן לאחרונה: <bdi>${when}</bdi> ✓</span>`;
+  } else line = '<span class="sync-busy">עדיין לא סונכרן</span>';
+  st.innerHTML = where + '<br>' + line;
+}
+function showSyncMsg(text, ok){
+  const el = document.getElementById('syncMsg');
+  el.textContent = text;
+  el.style.color = ok ? 'var(--green)' : 'var(--red)';
+  el.style.display = text ? 'block' : 'none';
+}
+async function setupSync(){
+  const owner = document.getElementById('syncOwner').value.trim();
+  const repo  = document.getElementById('syncRepo').value.trim();
+  const token = document.getElementById('syncToken').value.trim();
+  const pass  = document.getElementById('syncPass').value;
+  if (!owner || !repo || !token || !pass){ showSyncMsg('יש למלא את כל ארבעת השדות', false); return; }
+  if (pass.length < 12){ showSyncMsg('הסיסמה קצרה מדי - 12 תווים לפחות', false); return; }
+  if (!(window.crypto && crypto.subtle)){ showSyncMsg(SYNC_ERRORS.nocrypto, false); return; }
+  const btn = document.getElementById('syncSetupBtn');
+  btn.disabled = true;
+  showSyncMsg('בודק את החיבור...', true);
+  try {
+    const cfg = { owner, repo, token };
+    const info = await ghRepoInfo(cfg);
+    if (!info || info.private !== true) throw new SyncError('public');
+    const got = await ghGetFile(cfg);
+    let salt;
+    if (got){
+      if (!got.file || got.file.app !== 'attendance-sync' || !got.file.salt) throw new SyncError('badfile');
+      salt = got.file.salt;
+    } else {
+      salt = b64FromBytes(crypto.getRandomValues(new Uint8Array(16)));
+    }
+    showSyncMsg('נועל את הנתונים בסיסמה...', true);
+    const key = await deriveKeyRaw(pass, bytesFromB64(salt));
+    if (got){
+      try { await decryptFile(got.file, key); }
+      catch(e){ showSyncMsg('הסיסמה לא תואמת לסיסמה שהוגדרה במכשיר הראשון', false); return; }
+    }
+    syncCfg = { owner, repo, token, salt, key, last:null };
+    persistSyncCfg();
+    ['syncToken', 'syncPass'].forEach(id => document.getElementById(id).value = '');
+    logAction('הופעל סנכרון בין מכשירים');
+    showSyncMsg('', true);
+    syncReady = true;
+    await runSync();
+  } catch(err){
+    showSyncMsg(SYNC_ERRORS[(err && err.code) || 'net'] || SYNC_ERRORS.net, false);
+  } finally {
+    btn.disabled = false;
+    renderSync();
+  }
+}
+function disconnectSync(){
+  if (!confirm('לנתק את המכשיר הזה מהסנכרון?\nהנתונים במכשיר יישארו. מפתח הגישה ומפתח הנעילה יימחקו מהמכשיר.')) return;
+  try { localStorage.removeItem(SYNC_KEY); } catch(e){}
+  syncCfg = null; syncLastError = null;
+  clearTimeout(syncTimer);
+  logAction('נותק הסנכרון במכשיר הזה');
+  renderSync();
+}
+document.getElementById('syncSetupBtn').addEventListener('click', setupSync);
+document.getElementById('syncNowBtn').addEventListener('click', () => runSync());
+document.getElementById('syncOffBtn').addEventListener('click', disconnectSync);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(300); });
+window.addEventListener('online', () => scheduleSync(300));
+
+/* One-line description of a saved day, used for "before / after" in the log. */
+function recSummary(rec){
+  if (!rec) return '';
+  const parts = [recordLabel(rec)];
+  if (rec.type === 'work'){
+    if (rec.checkIn && rec.checkOut) parts.push(`${rec.checkIn}–${rec.checkOut}`);
+    else if (rec.checkIn) parts.push(`כניסה ${rec.checkIn}, ללא יציאה`);
+    else if (rec.checkOut) parts.push(`יציאה ${rec.checkOut}, ללא כניסה`);
+    if (rec.hours != null) parts.push(`${rec.hours} ש׳`);
+  }
+  if (rec.reason) parts.push(`סיבה: ${rec.reason}`);
+  if (rec.homeHours > 0) parts.push(`${rec.homeHours} ש׳ מהבית`);
+  const lines = getLines(rec).filter(l => l.c || l.k || l.h != null);
+  if (lines.length) parts.push(lines.map(l => [l.c, l.k, l.h != null ? l.h + ' ש׳' : ''].filter(Boolean).join(' ')).join(', '));
+  return parts.join(' · ');
+}
+
+const TYPE_LABELS = {
+  work:'יום עבודה', vacation:'חופש', vacationHalf:'חצי יום חופש', sick:'מחלה', sickHalf:'חצי יום מחלה',
+  sickChild:'מחלת ילד', reserve:'מילואים', home:'עבודה מהבית', holiday:'חג'
+};
+const TYPE_TAG_CLASS = {
+  work:'tag-work', vacation:'tag-vacation', vacationHalf:'tag-vacation', sick:'tag-sick', sickHalf:'tag-sickHalf',
+  sickChild:'tag-sickChild', reserve:'tag-reserve', home:'tag-home', holiday:'tag-sick'
+};
+
+let selectedTypes = new Set(['work']);
+let editingDate = null;
+
+const HALF_TYPES = ['vacationHalf', 'sickHalf'];
+const FULL_ONLY_TYPES = ['vacation', 'sick', 'sickChild', 'holiday'];
+/* Reserve duty is its own axis: a day can be a full work day AND a reserve day
+   at the same time (worked remotely while serving). It is exclusive only with
+   vacation / sick / sick child. */
+
+/* Selection rules:
+   - "work" may be combined with one half-day type (half vacation / half sick).
+   - Half-day types are mutually exclusive with each other.
+   - Full-day types (vacation / sick / sick child) are exclusive with everything. */
+function toggleType(type){
+  const isHalf = HALF_TYPES.includes(type);
+  const isFullOnly = FULL_ONLY_TYPES.includes(type);
+
+  if (isFullOnly){
+    selectedTypes = selectedTypes.has(type) ? new Set() : new Set([type]);
+  } else if (type === 'reserve'){
+    if (selectedTypes.has('reserve')) selectedTypes.delete('reserve');
+    else { FULL_ONLY_TYPES.forEach(t => selectedTypes.delete(t)); selectedTypes.add('reserve'); }
+  } else if (type === 'work'){
+    if (selectedTypes.has('work')) selectedTypes.delete('work');
+    else { FULL_ONLY_TYPES.forEach(t => selectedTypes.delete(t)); selectedTypes.add('work'); }
+  } else if (isHalf){
+    if (selectedTypes.has(type)) selectedTypes.delete(type);
+    else {
+      HALF_TYPES.forEach(t => selectedTypes.delete(t));
+      FULL_ONLY_TYPES.forEach(t => selectedTypes.delete(t));
+      selectedTypes.add(type);
+    }
+  }
+  applyTypeSelection();
+}
+function setTypes(types){
+  selectedTypes = new Set(types);
+  applyTypeSelection();
+}
+function applyTypeSelection(){
+  document.querySelectorAll('.type-btn').forEach(b =>
+    b.classList.toggle('active', selectedTypes.has(b.dataset.type)));
+  document.getElementById('workTimeFields').style.display =
+    selectedTypes.has('work') ? 'block' : 'none';
+  // the reason field appears on a vacation or half-vacation day
+  document.getElementById('reasonWrap').style.display = hasVacation() ? 'block' : 'none';
+  updateLineLocks();
+}
+function hasVacation(){ return selectedTypes.has('vacation') || selectedTypes.has('vacationHalf'); }
+function reasonValue(){
+  return hasVacation() ? document.getElementById('vacReason').value.trim() : '';
+}
+/* Client, work type and hours only mean something on a day that was worked.
+   A half day combined with work still counts as worked, so it stays open.
+   Values are left in place rather than cleared, so toggling back and forth
+   doesn't lose anything - collectLines() ignores them while locked. */
+function homeHoursValue(){
+  const v = parseFloat(document.getElementById('homeHours').value);
+  return (isFinite(v) && v > 0) ? Math.round(v * 100) / 100 : 0;
+}
+/* lines are open on any day with hours to assign: a work day, or hours from home */
+function linesLocked(){ return !selectedTypes.has('work') && homeHoursValue() === 0; }
+function updateLineLocks(){
+  const locked = linesLocked();
+  document.querySelectorAll('#linesWrap .line-row').forEach(row => {
+    row.classList.toggle('line-locked', locked);
+    row.querySelectorAll('.line-client, .line-kind, .line-hours').forEach(inp => {
+      inp.disabled = locked;
+    });
+  });
+  const hint = document.getElementById('linesLockHint');
+  if (hint) hint.style.display = locked ? 'block' : 'none';
+  if (locked) closeClientMenus();
+  updateAllocStatus();
+}
+document.getElementById('typeGrid').addEventListener('click', (e) => {
+  const btn = e.target.closest('.type-btn');
+  if (btn) toggleType(btn.dataset.type);
+});
+
+/* ---- Today header ---- */
+function renderToday(){
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  document.getElementById('todayGreg').textContent = formatGregHe(todayStr);
+  document.getElementById('todayWeekday').textContent = 'יום ' + weekdayHe(todayStr);
+  const h = gregToHebrew(dateStrToUTC(todayStr));
+  document.getElementById('todayHeb').textContent = hebrewDateString(h);
+  const hol = getHoliday(h, dateStrToUTC(todayStr));
+  const badge = document.getElementById('todayHolidayBadge');
+  badge.innerHTML = hol ? `<span class="holiday-badge">חג היום: ${hol.name} - אינו יום עבודה</span>` : '';
+  return todayStr;
+}
+
+/* ---- Detail lines ----
+   A record's detail is a list of {c: client, h: hours, t: free text}.
+   Older records stored a single free-text `note`; getLines() folds those into
+   one line so nothing saved before this version is lost. */
+function getLines(rec){
+  if (!rec) return [];
+  if (Array.isArray(rec.lines)) return rec.lines;
+  if (rec.note) return [{ c:'', h:null, t:rec.note }];
+  return [];
+}
+function lineToText(l){
+  const head = [];
+  if (l.c) head.push(l.c);
+  if (l.k) head.push(l.k);
+  if (l.h != null && l.h !== '') head.push(l.h + ' ש׳');
+  const h = head.join(' · ');
+  if (h && l.t) return h + ' — ' + l.t;
+  return h || l.t || '';
+}
+function linesToText(lines){
+  return lines.map(lineToText).filter(Boolean).join('\n');
+}
+/* Positive = hours left unassigned, negative = more assigned than worked.
+   null when the day has no worked hours to compare against. */
+function dayTotalHours(rec){
+  // office hours (work days only) + hours from home (any day)
+  return ((rec.type === 'work' && rec.hours != null) ? rec.hours : 0) + (rec.homeHours || 0);
+}
+function unallocatedHours(rec){
+  if (!rec) return null;
+  const hasHours = (rec.type === 'work' && rec.hours != null) || rec.homeHours > 0;
+  if (!hasHours) return null;
+  const alloc = getLines(rec).reduce((sum, l) => sum + (l.h || 0), 0);
+  return Math.round((dayTotalHours(rec) - alloc) * 100) / 100;
+}
+function allClients(){ return distinctValues('c'); }
+function allKinds(){ return distinctValues('k'); }
+function distinctValues(field){
+  const set = new Set();
+  for (const d in records) for (const l of getLines(records[d])) if (l[field]) set.add(l[field]);
+  return [...set].sort((a,b) => a.localeCompare(b,'he'));
+}
+
+/* ---- Client dropdown ----
+   A small arrow inside the client field opens the list of clients already
+   entered, sorted alphabetically. Typing filters the same list, and any new
+   name can still just be typed in. */
+function openClientMenu(box, filter){
+  const menu = box.querySelector('.client-menu');
+  const isKind = box.dataset.field === 'k';
+  const all = isKind ? allKinds() : allClients();
+  const list = all.filter(v => !filter || v.includes(filter));
+  const empty = all.length
+    ? 'אין התאמה - אפשר להקליד שם חדש'
+    : (isKind ? 'אין סוגי עבודה שמורים' : 'אין לקוחות שמורים');
+  menu.innerHTML = list.length
+    ? list.map(v => `<div data-client="${escapeHtml(v)}">${escapeHtml(v)}</div>`).join('')
+    : `<div class="client-empty">${empty}</div>`;
+  menu.classList.add('open');
+}
+function closeClientMenus(except){
+  document.querySelectorAll('.client-menu.open').forEach(m => {
+    if (m !== except) m.classList.remove('open');
+  });
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.client-box')) closeClientMenus();
+});
+
+function lineRowHtml(l){
+  return `<div class="line-row">
+    <div class="line-head">
+      <div class="client-box" data-field="c">
+        <input type="text" class="line-client" placeholder="לקוח" autocomplete="off" value="${escapeHtml(l.c || '')}">
+        <span class="client-arrow" title="בחירה מרשימת הלקוחות">▼</span>
+        <div class="client-menu"></div>
+      </div>
+      <input type="number" class="line-hours" step="0.25" min="0" placeholder="שעות" value="${l.h != null && l.h !== '' ? l.h : ''}">
+      <button type="button" class="line-del" title="מחיקת שורה">×</button>
+    </div>
+    <div class="client-box line-kind-box" data-field="k">
+      <input type="text" class="line-kind" placeholder="סוג עבודה" autocomplete="off" value="${escapeHtml(l.k || '')}">
+      <span class="client-arrow" title="בחירה מרשימת סוגי העבודה">▼</span>
+      <div class="client-menu"></div>
+    </div>
+    <textarea class="line-text" placeholder="תיאור העבודה">${escapeHtml(l.t || '')}</textarea>
+  </div>`;
+}
+function renderLines(lines){
+  const wrap = document.getElementById('linesWrap');
+  const ls = (lines && lines.length) ? lines : [{ c:'', h:null, t:'' }];
+  wrap.innerHTML = ls.map(lineRowHtml).join('');
+  updateLineLocks();
+}
+/* Reads the editor back into the model, dropping rows left completely empty. */
+function collectLines(keepEmpty){
+  const out = [];
+  document.querySelectorAll('#linesWrap .line-row').forEach(row => {
+    const locked = linesLocked();
+    const c = locked ? '' : row.querySelector('.line-client').value.trim();
+    const k = locked ? '' : row.querySelector('.line-kind').value.trim();
+    const hRaw = locked ? '' : row.querySelector('.line-hours').value;
+    const t = row.querySelector('.line-text').value.trim();
+    const h = hRaw === '' ? null : Math.round(parseFloat(hRaw) * 100) / 100;
+    if (!keepEmpty && !c && !k && !t && (h == null || isNaN(h))) return;
+    out.push({ c, k, h: (h == null || isNaN(h)) ? null : h, t });
+  });
+  return out;
+}
+function allocatedHours(){
+  return collectLines(true).reduce((sum, l) => sum + (l.h || 0), 0);
+}
+/* Warning only - saving is never blocked by a mismatch. */
+function updateAllocStatus(){
+  renderFormWarnings();   // first: the function below returns early in some cases
+  const el = document.getElementById('allocStatus');
+  const office = selectedTypes.has('work') ? computeHours(
+    document.getElementById('checkIn').value,
+    document.getElementById('checkOut').value
+  ) : null;
+  const home = homeHoursValue();
+  const dayHours = (office === null && home === 0) ? null
+                 : Math.round(((office || 0) + home) * 100) / 100;
+  const alloc = Math.round(allocatedHours() * 100) / 100;
+  if (dayHours === null){
+    el.className = 'alloc-status';
+    el.textContent = alloc > 0 ? `הוקצו ${alloc} שעות` : '';
+    return;
+  }
+  const diff = Math.round((dayHours - alloc) * 100) / 100;
+  if (diff === 0){
+    el.className = 'alloc-status alloc-ok';
+    el.textContent = `הוקצו ${alloc} מתוך ${dayHours} שעות ✓`;
+  } else if (diff > 0){
+    el.className = 'alloc-status alloc-partial';
+    el.textContent = `הוקצו ${alloc} מתוך ${dayHours} שעות · נותרו ${diff}`;
+  } else {
+    el.className = 'alloc-status alloc-over';
+    el.textContent = `הוקצו ${alloc} מתוך ${dayHours} שעות · חריגה של ${Math.abs(diff)}`;
+  }
+}
+/* ---- Gentle warnings ----
+   Nothing here ever blocks saving. It only points out what looks incomplete or
+   unusual, so it can be fixed now or completed later (e.g. check-in saved in
+   the morning, check-out added in the evening). */
+const LONG_DAY_HOURS = 14;
+
+function localTodayStr(){
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+}
+/* A detail line is either free text only, or client + work type + hours > 0. */
+function lineProblems(lines){
+  const out = [];
+  lines.forEach((l, i) => {
+    const started = !!l.c || !!l.k || l.h != null;
+    if (!started) return;
+    const missing = [];
+    if (!l.c) missing.push('לקוח');
+    if (!l.k) missing.push('סוג עבודה');
+    if (l.h == null || !(l.h > 0)) missing.push('שעות');
+    if (missing.length) out.push({ i, missing });
+  });
+  return out;
+}
+function showFormNotice(text){
+  const box = document.getElementById('formWarn');
+  box.innerHTML = `<ul><li>${escapeHtml(text)}</li></ul>`;
+  box.style.display = 'block';
+}
+function renderFormWarnings(){
+  const box = document.getElementById('formWarn');
+  if (!box) return;
+  document.querySelectorAll('.field-warn').forEach(el => el.classList.remove('field-warn'));
+  if (typeof dayLockedView !== 'undefined' && dayLockedView){ box.innerHTML = ''; box.style.display = 'none'; return; }
+  const msgs = [];
+  const mark = el => el && el.classList.add('field-warn');
+
+  if (selectedTypes.has('work')){
+    const inEl = document.getElementById('checkIn'), outEl = document.getElementById('checkOut');
+    const ci = inEl.value, co = outEl.value;
+    if (ci && !co){ msgs.push('חסרה שעת יציאה - אפשר לשמור עכשיו ולהשלים בהמשך'); mark(outEl); }
+    else if (!ci && co){ msgs.push('חסרה שעת כניסה'); mark(inEl); }
+    else if (ci && co){
+      const hrs = computeHours(ci, co);
+      if (hrs === null){ msgs.push('שעת היציאה מוקדמת משעת הכניסה'); mark(outEl); }
+      else if (hrs > LONG_DAY_HOURS){ msgs.push(`יום של ${hrs} שעות - כדאי לוודא שהשעות נכונות`); mark(inEl); mark(outEl); }
+    }
+  }
+
+  if (!linesLocked()){
+    const rows = document.querySelectorAll('#linesWrap .line-row');
+    for (const p of lineProblems(collectLines(true))){
+      msgs.push(`בשורת פירוט ${p.i + 1} חסר: ${p.missing.join(', ')}`);
+      const row = rows[p.i];
+      if (!row) continue;
+      if (p.missing.includes('לקוח')) mark(row.querySelector('.line-client'));
+      if (p.missing.includes('סוג עבודה')) mark(row.querySelector('.line-kind'));
+      if (p.missing.includes('שעות')) mark(row.querySelector('.line-hours'));
+    }
+  }
+
+  if (selectedTypes.has('work')){
+    const dateStr = document.getElementById('dateInput').value;
+    if (dateStr){
+      if (dateStr > localTodayStr()) msgs.push('התאריך עוד לא הגיע - כדאי לוודא שזה התאריך הנכון');
+      const ms = dateStrToUTC(dateStr);
+      const hol = getHoliday(gregToHebrew(ms), ms);
+      if (new Date(ms).getUTCDay() === 6) msgs.push('יום עבודה בשבת - כדאי לוודא שזה התאריך הנכון');
+      else if (hol) msgs.push(`יום עבודה ב${hol.name} - כדאי לוודא שזה התאריך הנכון`);
+    }
+  }
+
+  box.innerHTML = msgs.length ? `<ul>${msgs.map(m => `<li>${escapeHtml(m)}</li>`).join('')}</ul>` : '';
+  box.style.display = msgs.length ? 'block' : 'none';
+}
+/* What still looks incomplete on a saved day - shown in red in the list. */
+function recordProblems(rec){
+  if (!rec || rec.type !== 'work') return [];
+  const p = [];
+  if (rec.checkIn && !rec.checkOut) p.push('חסרה שעת יציאה');
+  else if (!rec.checkIn && rec.checkOut) p.push('חסרה שעת כניסה');
+  else if (!rec.checkIn && !rec.checkOut) p.push('לא הוזנו שעות');
+  else if (rec.hours == null) p.push('שעת היציאה מוקדמת משעת הכניסה');
+  const bad = lineProblems(getLines(rec)).length;
+  if (bad) p.push(bad === 1 ? 'שורת פירוט לא שלמה' : `${bad} שורות פירוט לא שלמות`);
+  return p;
+}
+document.getElementById('linesWrap').addEventListener('input', renderFormWarnings);
+
+document.getElementById('addLineBtn').addEventListener('click', () => {
+  document.getElementById('linesWrap').insertAdjacentHTML('beforeend', lineRowHtml({ c:'', h:null, t:'' }));
+  updateLineLocks();
+  const rows = document.querySelectorAll('#linesWrap .line-row');
+  const last = rows[rows.length - 1];
+  (linesLocked() ? last.querySelector('.line-text') : last.querySelector('.line-client')).focus();
+});
+document.getElementById('linesWrap').addEventListener('click', e => {
+  if (!e.target.classList.contains('line-del')) return;
+  const rows = document.querySelectorAll('#linesWrap .line-row');
+  if (rows.length === 1) renderLines([{ c:'', h:null, t:'' }]);
+  else e.target.closest('.line-row').remove();
+  updateAllocStatus();
+});
+document.getElementById('linesWrap').addEventListener('input', e => {
+  if (e.target.classList.contains('line-hours')) updateAllocStatus();
+  if (e.target.classList.contains('line-client') || e.target.classList.contains('line-kind')){
+    const box = e.target.closest('.client-box');
+    closeClientMenus(box.querySelector('.client-menu'));
+    openClientMenu(box, e.target.value.trim());
+  }
+});
+document.getElementById('linesWrap').addEventListener('click', e => {
+  if (e.target.classList.contains('client-arrow')){
+    const box = e.target.closest('.client-box');
+    const menu = box.querySelector('.client-menu');
+    const wasOpen = menu.classList.contains('open');
+    closeClientMenus();
+    if (!wasOpen) openClientMenu(box, '');
+    return;
+  }
+  const pick = e.target.closest('.client-menu div[data-client]');
+  if (pick){
+    const box = pick.closest('.client-box');
+    box.querySelector('input').value = pick.dataset.client;
+    closeClientMenus();
+  }
+});
+
+/* ---- Form: date preview ---- */
+function updateDatePreview(){
+  if (typeof updateFormLock === 'function') updateFormLock();
+  if (typeof renderFormWarnings === 'function') setTimeout(renderFormWarnings, 0);
+  const dateStr = document.getElementById('dateInput').value;
+  if (!dateStr){ document.getElementById('dateHebPreview').textContent=''; document.getElementById('dateHolidayPreview').textContent=''; return; }
+  const h = gregToHebrew(dateStrToUTC(dateStr));
+  document.getElementById('dateHebPreview').textContent = 'יום ' + weekdayHe(dateStr) + ' | ' + hebrewDateString(h);
+  const hol = getHoliday(h, dateStrToUTC(dateStr));
+  document.getElementById('dateHolidayPreview').textContent = hol ? `חג: ${hol.name}` : '';
+}
+
+/* ---- Form: hours preview ---- */
+function computeHours(checkIn, checkOut){
+  if (!checkIn || !checkOut) return null;
+  const [h1,m1] = checkIn.split(':').map(Number);
+  const [h2,m2] = checkOut.split(':').map(Number);
+  let mins = (h2*60+m2) - (h1*60+m1);
+  if (mins <= 0) return null;
+  return Math.round((mins/60)*100)/100;
+}
+function updateHoursPreview(){
+  const ci = document.getElementById('checkIn').value;
+  const co = document.getElementById('checkOut').value;
+  const hrs = computeHours(ci, co);
+  const el = document.getElementById('hoursPreview');
+  if (hrs === null){
+    el.innerHTML = '';   // problems are listed in the warning box above the save button
+  } else {
+    el.innerHTML = `סה״כ שעות: <b>${hrs}</b>`;
+  }
+  updateAllocStatus();
+}
+document.getElementById('checkIn').addEventListener('input', updateHoursPreview);
+document.getElementById('homeHours').addEventListener('input', () => updateLineLocks());
+document.getElementById('linesLockHint').addEventListener('click', e => {
+  if (e.target.id !== 'goHomeHours') return;
+  const f = document.getElementById('homeHours');
+  f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  f.focus();
+});
+document.getElementById('checkOut').addEventListener('input', updateHoursPreview);
+document.getElementById('dateInput').addEventListener('change', () => {
+  updateDatePreview();
+  resetFormKeepDate();
+  showAlreadySavedNotice();
+  renderCalendar();
+});
+
+/* Label for a record, including a half-day added on top of a work day */
+function isReserve(rec){ return !!rec && (rec.type === 'reserve' || rec.reserve === true); }
+function recordLabel(rec){
+  /* Labels the COUNTIF formulas in the export rely on:
+       "יום עבודה"                            -> a full work day
+       "יום עבודה + חצי יום חופש/מחלה"        -> half a work day
+       "יום עבודה + מילואים"                  -> a full work day, also reserve
+       "מילואים"                              -> reserve only
+     Reserve is always the last part, so "*מילואים" catches every reserve day. */
+  const base = TYPE_LABELS[rec.type] || rec.type;
+  let label = rec.half ? `${base} + ${TYPE_LABELS[rec.half] || rec.half}` : base;
+  if (rec.reserve && rec.type !== 'reserve') label += ` + ${TYPE_LABELS.reserve}`;
+  return label;
+}
+
+/* ---- A date that already has a saved record ----
+   The saved day is shown in the form read-only (locked). Nothing can be changed
+   until "עריכה" is pressed, so a saved day is never overwritten by accident. */
+let dayLockedView = false;
+function setDayLocked(on){
+  dayLockedView = on;
+  const body = document.getElementById('formBody');
+  body.classList.toggle('day-locked', on);
+  body.inert = on;            // no typing or tapping into a locked day
+  if (on) closeClientMenus();
+  renderFormWarnings();
+}
+function showAlreadySavedNotice(){
+  const dateStr = document.getElementById('dateInput').value;
+  const el = document.getElementById('alreadySaved');
+  const rec = records[dateStr];
+  if (!rec || editingDate === dateStr){
+    el.style.display = 'none'; el.innerHTML = '';
+    // the day shown was deleted (or the date changed): back to an empty form
+    if (dayLockedView){ setDayLocked(false); resetFormKeepDate(); }
+    return;
+  }
+  resetFormKeepDate();
+  populateForm(rec);
+  setDayLocked(true);
+  const label = recordLabel(rec);
+  const office = (rec.type === 'work' && rec.hours != null) ? ` · ${rec.hours} ש׳` : '';
+  const home = rec.homeHours > 0 ? ` · ${rec.homeHours} ש׳ מהבית` : '';
+  const hrs = office + home;
+  el.innerHTML = `לתאריך זה כבר נרשם: ${escapeHtml(label)}${escapeHtml(hrs)}. היום נעול לשינויים · <a id="editExistingLink">עריכה</a>`;
+  el.style.display = 'block';
+  const link = document.getElementById('editExistingLink');
+  if (link) link.addEventListener('click', () => {
+    fillForm(dateStr, records[dateStr]);
+    showAlreadySavedNotice();
+  });
+}
+/* Puts a saved day's values into the form fields. */
+function populateForm(rec){
+  // a home-only day has no day-type button; it is shown with nothing selected
+  const types = rec.type === 'home' ? [] : (rec.half ? [rec.type, rec.half] : [rec.type]);
+  if (rec.reserve) types.push('reserve');
+  document.getElementById('homeHours').value = rec.homeHours > 0 ? rec.homeHours : '';
+  document.getElementById('vacReason').value = rec.reason || '';
+  setTypes(types);
+  document.getElementById('checkIn').value = rec.checkIn || '';
+  document.getElementById('checkOut').value = rec.checkOut || '';
+  renderLines(getLines(rec));
+  updateHoursPreview();
+}
+function fillForm(dateStr, rec){
+  editingDate = dateStr;
+  setDayLocked(false);
+  populateForm(rec);
+  document.getElementById('cancelEdit').style.display = 'block';
+  document.getElementById('saveBtn').textContent = 'עדכון יום';
+  const notice = document.getElementById('alreadySaved');
+  notice.style.display = 'none'; notice.innerHTML = '';
+}
+function resetFormKeepDate(){
+  editingDate = null;
+  document.getElementById('homeHours').value = '';
+  document.getElementById('vacReason').value = '';
+  setTypes(['work']);
+  document.getElementById('checkIn').value = '';
+  document.getElementById('checkOut').value = '';
+  renderLines([]);
+  updateHoursPreview();
+  document.getElementById('cancelEdit').style.display = 'none';
+  document.getElementById('saveBtn').textContent = 'שמירת יום';
+}
+document.getElementById('cancelEdit').addEventListener('click', () => {
+  resetFormKeepDate();
+  showAlreadySavedNotice();
+});
+
+/* ---- Save ---- */
+document.getElementById('saveBtn').addEventListener('click', () => {
+  if (dayLockedView) return;   // a saved day changes only after "עריכה"
+  const dateStr = document.getElementById('dateInput').value;
+  // without a date or a day type there is nothing to save yet
+  if (!dateStr){ showFormNotice('נא לבחור תאריך'); return; }
+  const homeH = homeHoursValue();
+  if (selectedTypes.size === 0 && homeH === 0){ showFormNotice('נא לבחור סוג יום או להזין שעות עבודה מהבית'); return; }
+
+  const lines = collectLines();
+  // `note` mirrors the lines as plain text so backups stay readable and any
+  // record written by an older version still round-trips.
+  const note = linesToText(lines);
+  const halfType = HALF_TYPES.find(t => selectedTypes.has(t));
+  let rec;
+
+  const onReserve = selectedTypes.has('reserve');
+
+  if (selectedTypes.has('work')){
+    const ci = document.getElementById('checkIn').value;
+    const co = document.getElementById('checkOut').value;
+    const hrs = computeHours(ci, co);
+    rec = { type:'work', checkIn: ci, checkOut: co, hours: hrs, lines, note };
+    if (halfType) rec.half = halfType;
+    if (onReserve) rec.reserve = true;      // a full work day, served as well
+  } else if (onReserve){
+    rec = { type:'reserve', lines, note };
+  } else if (halfType){
+    rec = { type: halfType, lines, note };
+  } else if (selectedTypes.size === 0){
+    rec = { type: 'home', lines, note };          // only hours from home that day
+  } else {
+    rec = { type: [...selectedTypes][0], lines, note };
+  }
+  if (homeH > 0) rec.homeHours = homeH;
+  const reason = reasonValue();
+  if (reason) rec.reason = reason;
+
+  // a day generated by a period keeps its link while it is still reserve
+  const prev = records[dateStr];
+  if (prev && prev.period && isReserve(rec)) rec.period = prev.period;
+
+  const before = records[dateStr];
+  records[dateStr] = rec;
+  if (!saveRecords()) return;
+  if (!before) logAction(`נוסף יום ${formatGregHe(dateStr)} · ${recSummary(rec)}`);
+  else {
+    const a = recSummary(before), b = recSummary(rec);
+    logAction(a === b
+      ? `עודכן יום ${formatGregHe(dateStr)} · שינוי בתיאור הפירוט · ${b}`
+      : `עודכן יום ${formatGregHe(dateStr)} · לפני: ${a} · אחרי: ${b}`);
+  }
+  resetFormKeepDate();
+  renderRecords();
+  renderClients();
+  renderPeriods();
+  renderBackupReminder();
+  updateExportTotals();
+  renderSummary();
+  showAlreadySavedNotice();
+  renderCalendar();
+});
+
+/* ---- Records list ---- */
+function shortHeb(dateStr){
+  const h = gregToHebrew(dateStrToUTC(dateStr));
+  return `${toHebrewNumeral(h.day)} ${MONTH_HEB[h.month]}`;
+}
+/* The list is scoped to the month chosen in the summary card, so it stays short
+   and quick to redraw. Nothing is deleted - "show everything" lifts the filter. */
+let showAllRecords = false;
+const openReserveGroups = new Set();
+function isPlainReserve(rec){
+  return !!rec && rec.type === 'reserve' && !(rec.homeHours > 0) && !rec.reason &&
+    !getLines(rec).some(l => l.c || l.k || l.t || (l.h != null && l.h !== ''));
+}
+function renderRecords(){
+  const list = document.getElementById('recordsList');
+  const scopeEl = document.getElementById('recordsScope');
+  const toggleEl = document.getElementById('recordsToggle');
+  const allDates = Object.keys(records).sort().reverse();
+  const monthStr = document.getElementById('summaryMonth').value;
+  const dates = (showAllRecords || !monthStr)
+    ? allDates
+    : allDates.filter(d => d.slice(0, 7) === monthStr);
+
+  const hidden = allDates.length - dates.length;
+  scopeEl.textContent = (showAllRecords || !monthStr)
+    ? `כל הימים שנרשמו (${allDates.length})`
+    : `${monthLabelHe(monthStr)} · ${dates.length} ימים`;
+  toggleEl.innerHTML = showAllRecords
+    ? (monthStr ? '<span class="link-like" data-act="scope-month">הצגת החודש הנבחר בלבד</span>' : '')
+    : (hidden > 0 ? `<span class="link-like" data-act="scope-all">הצגת כל הימים (${allDates.length})</span>` : '');
+
+  if (dates.length === 0){
+    list.innerHTML = '<div class="empty-state">' +
+      (allDates.length ? 'לא נרשמו ימים בחודש זה' : 'עדיין לא נרשמו ימים') + '</div>';
+    return;
+  }
+  const recRowHtml = dateStr => {
+    const rec = records[dateStr];
+    const tagClass = TYPE_TAG_CLASS[rec.type] || 'tag-work';
+    const label = escapeHtml(TYPE_LABELS[rec.type] || rec.type);
+    const halfTagHtml = rec.half
+      ? ` <span class="tag ${TYPE_TAG_CLASS[rec.half] || 'tag-sick'}">${escapeHtml(TYPE_LABELS[rec.half] || rec.half)}</span>`
+      : '';
+    // a work day served on reserve gets the purple tag next to the green one
+    const homeTagHtml = (rec.homeHours > 0 && rec.type !== 'home')
+      ? ` <span class="tag tag-home">${escapeHtml(TYPE_LABELS.home)}</span>` : '';
+    const reserveTagHtml = (rec.reserve && rec.type !== 'reserve')
+      ? ` <span class="tag tag-reserve">${escapeHtml(TYPE_LABELS.reserve)}</span>`
+      : '';
+    const hoursHtml = ((rec.type === 'work' && rec.hours != null)
+      ? `<div class="rec-hours">${escapeHtml(rec.hours)} ש׳</div>` : '') +
+      (rec.homeHours > 0
+      ? `<div class="rec-home">${rec.type === 'work' ? '+' : ''}${escapeHtml(rec.homeHours)} ש׳ מהבית</div>` : '');
+    const noteHtml = getLines(rec).map(l => {
+      const head = [];
+      if (l.c) head.push(`<b>${escapeHtml(l.c)}</b>`);
+      if (l.k) head.push(escapeHtml(l.k));
+      if (l.h != null && l.h !== '') head.push(`${escapeHtml(l.h)} ש׳`);
+      const h = head.join(' · ');
+      const body = l.t ? (h ? ' — ' + escapeHtml(l.t) : escapeHtml(l.t)) : '';
+      return (h || body) ? `<div class="rec-line">${h}${body}</div>` : '';
+    }).join('');
+    const un = unallocatedHours(rec);
+    const warnHtml = recordProblems(rec).map(t => `<div class="rec-warn">${escapeHtml(t)}</div>`).join('') +
+      ((un === null || un === 0) ? ''
+      : (un > 0
+          ? `<div class="rec-warn">לא הוקצו ${un} שעות</div>`
+          : `<div class="rec-warn">הוקצו ${Math.abs(un)} שעות מעבר לשעות היום</div>`));
+    const timesHtml = (rec.type === 'work' && rec.checkIn && rec.checkOut)
+      ? `${escapeHtml(rec.checkIn)}–${escapeHtml(rec.checkOut)}` : '';
+    return `
+      <div class="rec">
+        <div class="rec-main">
+          <div class="rec-date">${formatGregHe(dateStr)} · יום ${weekdayHe(dateStr)}</div>
+          <div class="rec-sub">${shortHeb(dateStr)} ${timesHtml ? '· '+timesHtml : ''}</div>
+          <span class="tag ${tagClass}">${label}</span>${halfTagHtml}${reserveTagHtml}${homeTagHtml}
+          ${rec.reason ? `<div class="rec-line">סיבת החופש: <b>${escapeHtml(rec.reason)}</b></div>` : ''}
+          ${noteHtml}
+          ${warnHtml}
+        </div>
+        <div class="rec-actions">
+          ${hoursHtml}
+          <button class="icon-btn" data-act="edit" data-date="${escapeHtml(dateStr)}" title="עריכה">✎</button>
+          <button class="icon-btn" data-act="del" data-date="${escapeHtml(dateStr)}" title="מחיקה">🗑</button>
+        </div>
+      </div>`;
+  };
+
+  /* Plain reserve days (nothing recorded but the reserve itself) are folded into
+     one row per period, or per run of consecutive days when they belong to no
+     period. Any reserve day with work, hours, a reason or text keeps its own
+     full row, exactly as before. */
+  const items = [];
+  const groups = new Map();
+  let prev = null;                         // last plain day seen, for unlinked runs
+  for (const d of dates){
+    const rec = records[d];
+    if (!isPlainReserve(rec)){ items.push({ date:d }); prev = null; continue; }
+    let key;
+    if (rec.period) key = 'p:' + rec.period;
+    else if (prev && prev.key.startsWith('r:') && dateStrToUTC(prev.date) - dateStrToUTC(d) === DAY_MS) key = prev.key;
+    else key = 'r:' + d;
+    let g = groups.get(key);
+    if (!g){ g = { key, dates:[] }; groups.set(key, g); items.push({ group:g }); }
+    g.dates.push(d);
+    prev = { key, date:d };
+  }
+  list.innerHTML = items.map(it => {
+    if (it.date) return recRowHtml(it.date);
+    const g = it.group;
+    if (g.dates.length === 1) return recRowHtml(g.dates[0]);
+    const newest = g.dates[0], oldest = g.dates[g.dates.length - 1];
+    const open = openReserveGroups.has(g.key);
+    // days of the same period that have their own row (work, hours, text)
+    const pid = g.key.startsWith('p:') ? g.key.slice(2) : null;
+    const detailed = pid ? dates.filter(d => records[d].period === pid && !isPlainReserve(records[d])).length : 0;
+    return `
+      <div class="rec rec-group">
+        <div class="rec-main">
+          <div class="rec-date">${formatGregHe(oldest)} – ${formatGregHe(newest)}</div>
+          <div class="rec-sub">${shortHeb(oldest)} – ${shortHeb(newest)} · ${daysHe(g.dates.length)}</div>
+          <span class="tag tag-reserve">${escapeHtml(TYPE_LABELS.reserve)}</span>
+          ${detailed ? `<div class="rec-line">${detailed === 1 ? 'יום אחד עם עבודה בתקופה מופיע' : detailed + ' ימים עם עבודה בתקופה מופיעים'} בנפרד</div>` : ''}
+          <div class="rec-line"><span class="link-like" data-act="toggle-group" data-key="${escapeHtml(g.key)}">${open ? 'הסתרת הימים ▴' : 'הצגת הימים ▾'}</span></div>
+        </div>
+      </div>
+      ${open ? `<div class="rec-group-days">${g.dates.map(recRowHtml).join('')}</div>` : ''}`;
+  }).join('');
+}
+/* Every value that reaches innerHTML goes through this, including values read
+   back from storage - a restored backup is untrusted input, not our own data. */
+function escapeHtml(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+document.getElementById('recordsList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  if (btn.dataset.act === 'toggle-group'){
+    const k = btn.dataset.key;
+    if (openReserveGroups.has(k)) openReserveGroups.delete(k); else openReserveGroups.add(k);
+    renderRecords();
+  }
+  else if (btn.dataset.act === 'edit') editRecord(btn.dataset.date);
+  else if (btn.dataset.act === 'del') deleteRecord(btn.dataset.date);
+});
+window.editRecord = function(dateStr){
+  document.getElementById('dateInput').value = dateStr;
+  updateDatePreview();
+  fillForm(dateStr, records[dateStr]);
+  showAlreadySavedNotice();
+  window.scrollTo({top:0, behavior:'smooth'});
+};
+window.deleteRecord = function(dateStr){
+  if (!confirm(`למחוק את הרישום של ${formatGregHe(dateStr)}?`)) return;
+  const gone = records[dateStr];
+  delete records[dateStr];
+  if (gone) logAction(`נמחק יום ${formatGregHe(dateStr)} · ${recSummary(gone)}`);
+  saveRecords();
+  renderRecords();
+  renderClients();
+  renderPeriods();
+  renderBackupReminder();
+  updateExportTotals();
+  renderSummary();
+  if (editingDate === dateStr) resetFormKeepDate();
+  showAlreadySavedNotice();
+  renderCalendar();
+};
+
+/* ---- Monthly summary (main screen) ---- */
+function computeMonthlySummary(monthStr){ // monthStr = 'YYYY-MM'
+  // workDays is weighted: a day worked alongside a half vacation/sick counts 0.5,
+  // so every calendar day adds up to exactly 1 across all the counters.
+  // presenceDays counts the days actually attended, whole.
+  let workDays = 0, presenceDays = 0, vacationDays = 0, sickDays = 0, sickChildDays = 0, reserveDays = 0, workHours = 0, homeHours = 0;
+  for (const dateStr in records){
+    if (!dateStr.startsWith(monthStr)) continue;
+    const rec = records[dateStr];
+    // hours from home raise the total (and so the average) but never the day count
+    if (rec.homeHours > 0){ homeHours += rec.homeHours; workHours += rec.homeHours; }
+    if (rec.type === 'work'){
+      presenceDays += 1;
+      workHours += (rec.hours || 0);
+      workDays += rec.half ? 0.5 : 1;
+      if (rec.half === 'vacationHalf') vacationDays += 0.5;
+      else if (rec.half === 'sickHalf') sickDays += 0.5;
+    }
+    else if (rec.type === 'vacation') vacationDays += 1;
+    else if (rec.type === 'vacationHalf') vacationDays += 0.5;
+    else if (rec.type === 'sick') sickDays += 1;
+    else if (rec.type === 'sickHalf') sickDays += 0.5;
+    else if (rec.type === 'sickChild') sickChildDays += 1;
+    if (isReserve(rec)) reserveDays += 1;   // separate axis: may also be a work day
+  }
+
+  const avgHours = workDays > 0 ? Math.round((workHours/workDays)*100)/100 : 0;
+  return { workDays, presenceDays, vacationDays, sickDays, sickChildDays, reserveDays,
+           homeHours: Math.round(homeHours*100)/100,
+           workHours: Math.round(workHours*100)/100, avgHours };
+}
+function renderSummary(){
+  const monthStr = document.getElementById('summaryMonth').value;
+  const el = document.getElementById('summaryTotals');
+  if (!monthStr){ el.innerHTML=''; return; }
+  const s = computeMonthlySummary(monthStr);
+  el.innerHTML = `
+    <div>ימי עבודה: <b>${s.workDays}</b></div>
+    <div>ימי נוכחות: <b>${s.presenceDays}</b></div>
+    <div>ימי חופש: <b>${s.vacationDays}</b></div>
+    <div>ימי מחלה: <b>${s.sickDays}</b></div>
+    <div>ימי מחלת ילד: <b>${s.sickChildDays}</b></div>
+    <div>ימי מילואים: <b>${s.reserveDays}</b></div>
+    <div>סה״כ שעות עבודה: <b>${s.workHours}</b></div>
+    <div>מתוכן שעות מהבית: <b>${s.homeHours}</b></div>
+    <div>ממוצע שעות ליום עבודה: <b>${s.avgHours}</b></div>
+  `;
+}
+function monthLabelHe(monthStr){
+  const [y, m] = monthStr.split('-').map(Number);
+  return `${GREG_MONTH_HE[m-1]} ${y}`;
+}
+document.getElementById('recordsToggle').addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  showAllRecords = (el.dataset.act === 'scope-all');
+  renderRecords();
+});
+document.getElementById('summaryMonth').addEventListener('change', () => {
+  renderSummary();
+  renderRecords();
+  renderClients();
+});
+
+/* ---- Export ---- */
+function iterateDates(fromStr, toStr){
+  const out = [];
+  let cur = dateStrToUTC(fromStr);
+  const end = dateStrToUTC(toStr);
+  while (cur <= end){
+    out.push(utcToDateStr(cur));
+    cur += 86400000;
+  }
+  return out;
+}
+/* "ספטמבר 2026", or a range when the export spans more than one month. */
+function periodLabel(fromStr, toStr){
+  const [y1, m1] = fromStr.split('-').map(Number);
+  const [y2, m2] = toStr.split('-').map(Number);
+  const a = `${GREG_MONTH_HE[m1-1]} ${y1}`;
+  const b = `${GREG_MONTH_HE[m2-1]} ${y2}`;
+  if (a === b) return a;
+  if (y1 === y2) return `${GREG_MONTH_HE[m1-1]}–${GREG_MONTH_HE[m2-1]} ${y1}`;
+  return `${a} – ${b}`;
+}
+function buildExportRows(fromStr, toStr){
+  const dates = iterateDates(fromStr, toStr);
+  const rows = [];
+  const meta = [];
+  let totals = { workHours:0, homeHours:0, workDays:0, presenceDays:0, vacation:0, sick:0, sickChild:0, reserve:0 };
+  const allocs = [];   // one entry per detail line: {date, client, kind, hours, text}
+  const reserveDays = [];   // {date, period} for the reserve block
+  for (const dateStr of dates){
+    const h = gregToHebrew(dateStrToUTC(dateStr));
+    const hol = getHoliday(h, dateStrToUTC(dateStr));
+    const wd = new Date(dateStrToUTC(dateStr)).getUTCDay();
+    const rec = records[dateStr];
+    let typeLabel = '', checkIn = '', checkOut = '', hours = '', note = '', home = '';
+    if (rec){
+      typeLabel = recordLabel(rec);
+      if (rec.homeHours > 0){            // adds to the hours, never to the day count
+        home = rec.homeHours;
+        totals.homeHours += rec.homeHours;
+        totals.workHours += rec.homeHours;
+      }
+      if (rec.type === 'work'){
+        checkIn = rec.checkIn || ''; checkOut = rec.checkOut || ''; hours = rec.hours != null ? rec.hours : '';
+        totals.workHours += (rec.hours || 0);
+        totals.presenceDays += 1;
+        totals.workDays += rec.half ? 0.5 : 1;   // weighted, see computeMonthlySummary
+        if (rec.half === 'vacationHalf') totals.vacation += 0.5;
+        else if (rec.half === 'sickHalf') totals.sick += 0.5;
+      } else if (rec.type === 'vacation') totals.vacation += 1;
+      else if (rec.type === 'vacationHalf') totals.vacation += 0.5;
+      else if (rec.type === 'sick') totals.sick += 1;
+      else if (rec.type === 'sickHalf') totals.sick += 0.5;
+      else if (rec.type === 'sickChild') totals.sickChild += 1;
+      if (isReserve(rec)){   // separate axis: may also be a work day
+        totals.reserve += 1;
+        reserveDays.push({ date: dateStr, period: rec.period || null });
+      }
+
+      const lines = getLines(rec);
+      note = [rec.reason ? 'סיבת החופש: ' + rec.reason : '', linesToText(lines)].filter(Boolean).join('\n');
+      for (const l of lines){
+        if (!l.c && !l.k && (l.h == null || l.h === '')) continue;   // free text only
+        allocs.push({
+          date: formatGregHe(dateStr),
+          client: l.c || '(ללא לקוח)',
+          kind: l.k || '(ללא סוג)',
+          hours: (l.h == null || l.h === '') ? 0 : l.h,
+          text: l.t || ''
+        });
+      }
+    } else if (hol && wd === 6){
+      typeLabel = 'שבת · ' + hol.name;
+    } else if (hol){
+      typeLabel = 'חג - ' + hol.name;
+    } else if (wd === 6){
+      typeLabel = 'שבת';
+    }
+    rows.push([
+      formatGregHe(dateStr),
+      'יום ' + WEEKDAY_HEB[wd],
+      hebrewDateString(h),
+      typeLabel,
+      checkIn,
+      checkOut,
+      hours,
+      note,
+      dayNotes(dateStrToUTC(dateStr)),
+      home
+    ]);
+    meta.push({ isShabbat: wd === 6, isHoliday: !!hol, hasRecord: !!rec });
+  }
+  return { rows, totals, meta, allocs, reserveDays };
+}
+function updateExportTotals(){
+  const fromStr = document.getElementById('exportFrom').value;
+  const toStr = document.getElementById('exportTo').value;
+  const el = document.getElementById('exportTotals');
+  if (!fromStr || !toStr || fromStr > toStr){ el.innerHTML=''; return; }
+  const { totals } = buildExportRows(fromStr, toStr);
+  el.innerHTML = `
+    <div>סה״כ שעות עבודה: <b>${Math.round(totals.workHours*100)/100}</b></div>
+    <div>ימי חופש: <b>${totals.vacation}</b></div>
+    <div>ימי מחלה: <b>${totals.sick}</b></div>
+    <div>ימי מחלת ילד: <b>${totals.sickChild}</b></div>
+  `;
+}
+/* Picking a month fills the range with its first and last day. Editing the
+   dates by hand clears the month, unless they still cover exactly one month. */
+function lastDayOfMonth(monthStr){
+  const [y, m] = monthStr.split('-').map(Number);
+  return `${monthStr}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+}
+document.getElementById('exportMonth').addEventListener('change', e => {
+  const m = e.target.value;
+  if (!m) return;
+  document.getElementById('exportFrom').value = `${m}-01`;
+  document.getElementById('exportTo').value = lastDayOfMonth(m);
+  updateExportTotals();
+});
+function syncExportMonth(){
+  const f = document.getElementById('exportFrom').value;
+  const t = document.getElementById('exportTo').value;
+  const m = f ? f.slice(0, 7) : '';
+  document.getElementById('exportMonth').value =
+    (m && f === `${m}-01` && t === lastDayOfMonth(m)) ? m : '';
+}
+['exportFrom', 'exportTo'].forEach(id =>
+  document.getElementById(id).addEventListener('change', () => { syncExportMonth(); updateExportTotals(); }));
+
+/* The report is built once, as sheets; the Excel file and the PDF are both
+   drawn from the same sheets, so the two always show exactly the same thing. */
+function buildReportSheets(fromStr, toStr){
+  const { rows, totals, meta, allocs, reserveDays } = buildExportRows(fromStr, toStr);
+
+  const NCOLS = 10;
+  const txt = (v, style) => ({ v, type:'s', style });
+  const num = (v, style) => ({
+    v: (typeof v === 'number' && isFinite(v)) ? Math.round(v * 100) / 100 : v,
+    type:'n', style
+  });
+  const fml = (f, v, style) => ({
+    f, type:'f', style,
+    v: (typeof v === 'number' && isFinite(v)) ? Math.round(v * 100) / 100 : v
+  });
+  const blankRow = () => ({ cells: [] });
+  const padRow = (cells, style) => {
+    const out = cells.slice();
+    while (out.length < NCOLS) out.push(txt('', style));
+    return out;
+  };
+
+  const sheetRows = [];
+  const merges = [];
+  const R = () => sheetRows.length + 1; // 1-based row number of the next row
+
+  /* --- Title block --- */
+  merges.push(`A${R()}:${'J'}${R()}`);
+  sheetRows.push({ height: 26, cells: padRow([txt('דוח נוכחות', 'title')], 'title') });
+
+  merges.push(`A${R()}:${'J'}${R()}`);
+  sheetRows.push({ height: 18, cells: padRow([txt(`לתקופה ${formatGregHe(fromStr)} – ${formatGregHe(toStr)}`, 'subtitle')], 'subtitle') });
+
+  sheetRows.push(blankRow());
+
+  /* --- Summary block (live formulas over the detail table below) ---
+     Row layout is fixed: 3 rows of two label/value pairs, then a blank row,
+     then the header row. That lets us address the detail range up front. */
+  const sumRow1 = R();                      // first summary row
+  const headerRowNum = sumRow1 + 5 + 1;     // 5 summary rows + 1 blank
+  const d1 = headerRowNum + 1;              // first detail row
+  const d2 = headerRowNum + rows.length;    // last detail row
+  const TYPE = `D${d1}:D${d2}`;             // day-type column
+  const HRS  = `G${d1}:G${d2}`;             // hours column (office)
+  const HOME = `H${d1}:H${d2}`;             // hours from home
+
+  const avgHours = totals.workDays > 0 ? Math.round((totals.workHours / totals.workDays) * 100) / 100 : 0;
+  const B = n => `B${n}`, D = n => `D${n}`;
+  /* A day worked alongside a half vacation/sick is half a working day, so it is
+     counted as 0.5 here - the same way half vacation and half sick days already
+     were. Every calendar day then adds up to exactly 1 across the counters, and
+     hours / work days gives exactly the average shown.
+     Attendance days counts the days actually attended, whole. */
+  /* "יום עבודה + מילואים" is a whole work day; only "יום עבודה + חצי..." is half. */
+  const WORK_DAYS = `COUNTIF(${TYPE},"יום עבודה")+COUNTIF(${TYPE},"יום עבודה + מילואים")` +
+                    `+0.5*COUNTIF(${TYPE},"יום עבודה + חצי*")`;
+  const PRESENCE  = `COUNTIF(${TYPE},"יום עבודה*")`;
+  // reserve is always the last part of the label, so this catches both forms
+  const RESERVE   = `COUNTIF(${TYPE},"*מילואים")`;
+  // [label, formula, cached value]
+  const summaryPairs = [
+    ['ימי עבודה',              WORK_DAYS, totals.workDays],
+    ['ימי נוכחות',             PRESENCE, totals.presenceDays],
+    ['סה״כ שעות עבודה',        `ROUND(SUM(${HRS})+SUM(${HOME}),2)`, Math.round(totals.workHours * 100) / 100],
+    ['ממוצע שעות ליום עבודה',  `IF(${B(sumRow1)}=0,0,ROUND(${B(sumRow1+1)}/${B(sumRow1)},2))`, avgHours],
+    ['ימי חופש',               `COUNTIF(${TYPE},"חופש")+0.5*COUNTIF(${TYPE},"*חצי יום חופש")`, totals.vacation],
+    ['ימי מחלה',               `COUNTIF(${TYPE},"מחלה")+0.5*COUNTIF(${TYPE},"*חצי יום מחלה")`, totals.sick],
+    ['ימי מחלת ילד',           `COUNTIF(${TYPE},"מחלת ילד")`, totals.sickChild],
+    ['ימי מילואים',            RESERVE, totals.reserve],
+    ['מתוכן שעות מהבית',       `ROUND(SUM(${HOME}),2)`, Math.round(totals.homeHours * 100) / 100]
+  ];
+  // two label/value pairs per row => 5 rows, using columns A-B and C-D
+  for (let i = 0; i < summaryPairs.length; i += 2){
+    const cells = [];
+    const left = summaryPairs[i], right = summaryPairs[i+1];
+    cells.push(txt(left[0], 'sumLabel'), fml(left[1], left[2], 'sumNum'));
+    if (right) cells.push(txt(right[0], 'sumLabel'), fml(right[1], right[2], 'sumNum'));
+    sheetRows.push({ height: 17, cells: padRow(cells, 'base') });
+  }
+
+  sheetRows.push(blankRow());
+
+  /* --- Detail table --- */
+  const header = ['תאריך','יום','תאריך עברי','סוג יום','כניסה','יציאה','שעות','מהבית','פירוט','הערות'];
+  sheetRows.push({ height: 22, cells: header.map(h => txt(h, 'header')) });
+
+  rows.forEach((r, i) => {
+    const m = meta[i];
+    const suffix = m.isHoliday ? 'Hol' : (m.isShabbat && !m.hasRecord ? 'Gray' : '');
+    const sText = 'cell' + suffix;              // right-aligned text
+    const sCenter = 'cell' + suffix + 'C';      // centered short values
+    const sNum = 'cell' + suffix + 'Num';       // numeric hours
+    const sNote = 'cell' + suffix + 'Note';     // free text, keeps line breaks
+    sheetRows.push({ cells: [
+      txt(r[0], sCenter),   // date
+      txt(r[1], sCenter),   // weekday
+      txt(r[2], sCenter),   // hebrew date
+      txt(r[3], sText),     // day type
+      txt(r[4], sCenter),   // check in
+      txt(r[5], sCenter),   // check out
+      // Hours = check-out minus check-in, live in Excel. MOD() keeps a shift
+      // that crosses midnight positive. Falls back to the stored value when
+      // one of the times is missing.
+      (r[4] !== '' && r[5] !== '' && r[6] !== ''   // both times AND a valid day
+        ? fml(`ROUND(MOD(TIMEVALUE(F${R()})-TIMEVALUE(E${R()}),1)*24,2)`, r[6], sNum)
+        : (r[6] === '' ? txt('', sNum) : num(r[6], sNum))),
+      (r[9] === '' ? txt('', sNum) : num(r[9], sNum)),   // hours from home
+      txt(r[7], sNote),     // note
+      txt(r[8], sNote)      // הערות - holidays and special days, read by no formula
+    ]});
+  });
+
+  /* --- Total row --- */
+  sheetRows.push({ height: 18, cells: [
+    txt('סה״כ', 'sumText'),
+    txt('', 'sumLabel'), txt('', 'sumLabel'),
+    fml(`${WORK_DAYS}&" ימי עבודה"`, `${totals.workDays} ימי עבודה`, 'sumText'),
+    txt('', 'sumLabel'), txt('', 'sumLabel'),
+    fml(`ROUND(SUM(${HRS}),2)`, Math.round((totals.workHours - totals.homeHours) * 100) / 100, 'sumNum'),
+    fml(`ROUND(SUM(${HOME}),2)`, Math.round(totals.homeHours * 100) / 100, 'sumNum'),
+    txt('', 'sumLabel'), txt('', 'sumLabel')
+  ]});
+
+  /* --- Per-client summary ---
+     One row per client. The breakdown cell is a live formula that concatenates
+     a SUMIFS per work type with CHAR(10) line breaks, so only the types that
+     client actually worked on are listed - no empty columns. The raw rows those
+     formulas read live on the second sheet. */
+  const allocRows = [];
+  const ALLOC_SHEET = 'נתוני הקצאות';
+  if (allocs.length){
+    const clients = [...new Set(allocs.map(a => a.client))].sort((a, b) => a.localeCompare(b, 'he'));
+    const rnd = n => Math.round(n * 100) / 100;
+    const qq = v => '"' + String(v).replace(/"/g, '""') + '"';   // literal for a formula
+
+    // rows 1-2 of the second sheet are its title and header
+    const a1 = 3, a2 = 2 + allocs.length;
+    const q = `'${ALLOC_SHEET}'`;
+    const A_CLIENT = `${q}!$B$${a1}:$B$${a2}`;
+    const A_KIND   = `${q}!$C$${a1}:$C$${a2}`;
+    const A_HOURS  = `${q}!$D$${a1}:$D$${a2}`;
+
+    const mTitle = R() + 1;              // +1 for the blank row pushed below
+    const mFirst = mTitle + 2;           // title, header, then the clients
+    const mLast  = mFirst + clients.length - 1;
+
+    sheetRows.push(blankRow());
+    merges.push(`A${mTitle}:E${mTitle}`);
+    sheetRows.push({ height: 20, cells:
+      [txt('סיכום שעות לפי לקוח וסוג עבודה · ' + periodLabel(fromStr, toStr), 'section')] });
+
+    merges.push(`B${mTitle+1}:D${mTitle+1}`);
+    sheetRows.push({ height: 22, cells: [
+      txt('לקוח', 'header'), txt('פירוט שעות לפי סוג עבודה', 'header'),
+      txt('', 'header'), txt('', 'header'), txt('סה״כ שעות עבודה ללקוח', 'header')
+    ] });
+
+    for (const c of clients){
+      const row = R();
+      // the types this client actually worked on, biggest first
+      const byKind = new Map();
+      for (const a of allocs) if (a.client === c) byKind.set(a.kind, (byKind.get(a.kind) || 0) + a.hours);
+      const kinds = [...byKind.entries()].sort((x, y) => y[1] - x[1]);
+
+      const parts = kinds.map(([k]) =>
+        `${qq(k + ' - ')}&ROUND(SUMIFS(${A_HOURS},${A_CLIENT},$A${row},${A_KIND},${qq(k)}),2)&${qq(' שעות')}`);
+      const cached = kinds.map(([k, h]) => `${k} - ${rnd(h)} שעות`).join('\n');
+
+      merges.push(`B${row}:D${row}`);
+      sheetRows.push({
+        height: Math.max(17, kinds.length * 15 + 4),   // merged cells don't auto-fit
+        cells: [
+          txt(c, 'cellNote'),
+          fml(parts.join('&CHAR(10)&'), cached, 'cellNote'),
+          txt('', 'cellNote'), txt('', 'cellNote'),
+          fml(`ROUND(SUMIF(${A_CLIENT},$A${row},${A_HOURS}),2)`,
+              rnd([...byKind.values()].reduce((x, y) => x + y, 0)), 'cellNum')
+        ]
+      });
+    }
+
+    merges.push(`B${mLast+1}:D${mLast+1}`);
+    sheetRows.push({ height: 18, cells: [
+      txt('סה״כ', 'sumText'), txt('', 'sumLabel'), txt('', 'sumLabel'), txt('', 'sumLabel'),
+      fml(`ROUND(SUM(E${mFirst}:E${mLast}),2)`,
+          rnd(allocs.reduce((sum, a) => sum + a.hours, 0)), 'sumNum')
+    ] });
+
+    // second sheet: the raw rows the formulas read
+    allocRows.push({ height: 20, cells: [txt('נתוני עזר לחישוב הסיכום לפי לקוח וסוג עבודה - אין צורך להדפיס', 'subtitleRight')] });
+    allocRows.push({ height: 22, cells:
+      ['תאריך', 'לקוח', 'סוג עבודה', 'שעות', 'תיאור'].map(h => txt(h, 'header')) });
+    for (const a of allocs){
+      allocRows.push({ cells: [
+        txt(a.date, 'cellC'),
+        txt(a.client, 'cellNote'),
+        txt(a.kind, 'cellNote'),
+        (a.hours ? num(a.hours, 'cellNum') : txt('', 'cellNum')),
+        txt(a.text, 'cellNote')
+      ] });
+    }
+  }
+
+  /* --- Reserve duty block ---
+     One row per run of consecutive reserve days, whatever way they were entered
+     (period card or the single-day button). A gap of even one day starts a new
+     row. A total row closes the block. */
+  if (reserveDays.length){
+    const dates = [...new Set(reserveDays.map(r => r.date))].sort();
+    const runs = [];
+    for (const d of dates){
+      const last = runs[runs.length - 1];
+      if (last && dateStrToUTC(d) - dateStrToUTC(last[last.length - 1]) === 86400000) last.push(d);
+      else runs.push([d]);
+    }
+
+    const rTitle = R() + 1;                 // +1 for the blank row pushed below
+    sheetRows.push(blankRow());
+    merges.push(`A${rTitle}:E${rTitle}`);
+    sheetRows.push({ height: 20, cells:
+      [txt('תקופות מילואים · ' + periodLabel(fromStr, toStr), 'section')] });
+    merges.push(`A${rTitle+1}:D${rTitle+1}`);
+    sheetRows.push({ height: 22, cells: [
+      txt('תקופה', 'header'), txt('', 'header'), txt('', 'header'),
+      txt('', 'header'), txt('ימים', 'header')
+    ] });
+
+    for (const run of runs){
+      const label = run.length === 1
+        ? formatGregHe(run[0])
+        : `${formatGregHe(run[0])} – ${formatGregHe(run[run.length - 1])}`;
+      const row = R();
+      merges.push(`A${row}:D${row}`);
+      sheetRows.push({ cells: [
+        txt(label, 'cellNote'), txt('', 'cellNote'), txt('', 'cellNote'), txt('', 'cellNote'),
+        num(run.length, 'cellNum')
+      ] });
+    }
+
+    const totRow = R();
+    merges.push(`A${totRow}:D${totRow}`);
+    sheetRows.push({ height: 18, cells: [
+      txt('סה״כ ימי מילואים', 'sumText'), txt('', 'sumLabel'), txt('', 'sumLabel'),
+      txt('', 'sumLabel'),
+      fml(RESERVE, totals.reserve, 'sumNum')
+    ] });
+  }
+
+  const sheets = [{
+    name: 'נוכחות',
+    rows: sheetRows,
+    colWidths: [15, 13, 17, 26, 8.5, 8.5, 8.5, 8.5, 38, 20],
+    merges,
+    freezeRow: 0
+  }];
+  if (allocRows.length){
+    sheets.push({ name: ALLOC_SHEET, rows: allocRows, colWidths: [14, 20, 18, 9, 40], merges: [], freezeRow: 2 });
+  }
+  return sheets;
+}
+
+function exportRange(){
+  const fromStr = document.getElementById('exportFrom').value;
+  const toStr = document.getElementById('exportTo').value;
+  if (!fromStr || !toStr || fromStr > toStr){ alert('נא לבחור טווח תאריכים תקין'); return null; }
+  return { fromStr, toStr };
+}
+// plain spaces and dotted dates - slashes aren't allowed in file names
+function reportBaseName(fromStr, toStr){
+  const dotted = d => d.split('-').reverse().join('.');
+  return `נוכחות ${dotted(fromStr)} עד ${dotted(toStr)}`;
+}
+
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const range = exportRange();
+  if (!range) return;
+  const { fromStr, toStr } = range;
+  const sheets = buildReportSheets(fromStr, toStr);
+  const bytes = buildWorkbookXlsx({ sheets });
+  const fname = `${reportBaseName(fromStr, toStr)}.xlsx`;
+  logAction(`ייצוא ל-Excel · ${formatGregHe(fromStr)} – ${formatGregHe(toStr)}`);
+  const blob = new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  const msg = document.getElementById('exportMsg');
+  msg.style.display = 'block';
+  setTimeout(() => msg.style.display = 'none', 3000);
+});
+
+/* ---- Backup / restore ---- */
+/* ---- Backup validation ----
+   A backup file is outside input. Rather than trusting it, every record is
+   rebuilt field by field from known-good values; anything unrecognised is
+   dropped and counted. */
+function sanitizeRecords(incoming){
+  const clean = {};
+  let skipped = 0;
+  const isDate = k => /^\d{4}-\d{2}-\d{2}$/.test(k) && !isNaN(Date.parse(k + 'T00:00:00Z'));
+  const isTime = v => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v);
+  const str = v => (typeof v === 'string' ? v : '');
+  const numOrNull = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+
+  for (const key in incoming){
+    const src = incoming[key];
+    if (!isDate(key) || !src || typeof src !== 'object' || Array.isArray(src)){ skipped++; continue; }
+    if (!Object.prototype.hasOwnProperty.call(TYPE_LABELS, src.type)){ skipped++; continue; }
+
+    const rec = { type: src.type };
+    if (HALF_TYPES.includes(src.half)) rec.half = src.half;
+    if (src.reserve === true) rec.reserve = true;
+    if (numOrNull(src.homeHours) > 0) rec.homeHours = src.homeHours;
+    if (typeof src.reason === 'string' && src.reason.trim()) rec.reason = src.reason.trim();
+    if (typeof src.period === 'string' && src.period.length < 40) rec.period = src.period;
+    if (numOrNull(src.u) !== null) rec.u = src.u;
+    if (isTime(src.checkIn)) rec.checkIn = src.checkIn;
+    if (isTime(src.checkOut)) rec.checkOut = src.checkOut;
+    if (numOrNull(src.hours) !== null) rec.hours = src.hours;
+
+    const srcLines = Array.isArray(src.lines) ? src.lines
+                   : (typeof src.note === 'string' && src.note ? [{ t: src.note }] : []);
+    rec.lines = srcLines
+      .filter(l => l && typeof l === 'object' && !Array.isArray(l))
+      .map(l => ({ c: str(l.c), k: str(l.k), h: numOrNull(l.h), t: str(l.t) }))
+      .filter(l => l.c || l.k || l.t || l.h !== null);
+    rec.note = linesToText(rec.lines);
+    clean[key] = rec;
+  }
+  return { clean, skipped };
+}
+
+/* ---- PDF export ----
+   The main sheet (the one that gets printed and handed in) is drawn as an HTML
+   table - same cells, same merges, same colours - and handed to the browser's
+   print dialog, where "Save as PDF" produces the file. The helper sheet is
+   left out, exactly as it is left out when printing the Excel file. */
+const PDF_CLASS = {
+  title:'pr-title', subtitle:'pr-sub', subtitleRight:'pr-sub pr-right', section:'pr-section',
+  header:'pr-b pr-head pr-wrap',
+  cell:'pr-b', cellC:'pr-b', cellNum:'pr-b', cellNote:'pr-b pr-wrap',
+  cellGray:'pr-b pr-gray', cellGrayC:'pr-b pr-gray', cellGrayNum:'pr-b pr-gray', cellGrayNote:'pr-b pr-gray pr-wrap',
+  cellHol:'pr-b pr-hol', cellHolC:'pr-b pr-hol', cellHolNum:'pr-b pr-hol', cellHolNote:'pr-b pr-hol pr-wrap',
+  sumLabel:'pr-b pr-sum pr-shrink', sumNum:'pr-b pr-sum', sumText:'pr-b pr-sum'
+};
+function colIndex(letters){
+  let n = 0;
+  for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+function sheetToHtml(sheet){
+  const widths = sheet.colWidths;
+  const ncols = widths.length;
+  const total = widths.reduce((a, b) => a + b, 0);
+  const span = {}, covered = new Set();
+  for (const m of (sheet.merges || [])){
+    const x = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(m);
+    if (!x) continue;
+    const r = Number(x[2]), c1 = colIndex(x[1]), c2 = colIndex(x[3]);
+    span[`${r}:${c1}`] = c2 - c1 + 1;
+    for (let c = c1 + 1; c <= c2; c++) covered.add(`${r}:${c}`);
+  }
+  const show = v => {
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'number') return String(Math.round(v * 100) / 100);
+    return escapeHtml(v).replace(/\r\n|\r|\n/g, '<br>');
+  };
+  let html = `<table class="pr-table"><colgroup>${
+    widths.map(w => `<col style="width:${(w / total * 100).toFixed(2)}%">`).join('')}</colgroup><tbody>`;
+  sheet.rows.forEach((row, i) => {
+    const r = i + 1;
+    const cells = row.cells || [];
+    const h = row.height ? ` style="height:${Math.round(row.height * 0.68)}pt"` : '';
+    if (!cells.length){ html += `<tr class="pr-gap"><td colspan="${ncols}"></td></tr>`; return; }
+    html += `<tr${h}>`;
+    for (let c = 0; c < ncols; c++){
+      if (covered.has(`${r}:${c}`)) continue;
+      const cell = cells[c];
+      const cs = span[`${r}:${c}`] ? ` colspan="${span[`${r}:${c}`]}"` : '';
+      const cls = cell ? (PDF_CLASS[cell.style] || '') : '';
+      html += `<td${cs}${cls ? ` class="${cls}"` : ''}>${cell ? show(cell.v) : ''}</td>`;
+    }
+    html += '</tr>';
+  });
+  return html + '</tbody></table>';
+}
+/* Excel shrinks a label that doesn't fit its cell; this does the same:
+   a one-line cell gets a smaller font until the text fits, and a heading that
+   wraps is kept to at most two lines. */
+function shrinkReportToFit(el){
+  el.classList.add('pr-measure');
+  const lineCount = td => {
+    const range = document.createRange();
+    range.selectNodeContents(td);
+    return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size;
+  };
+  el.querySelectorAll('td').forEach(td => {
+    if (!td.textContent.trim()) return;
+    let size = parseFloat(getComputedStyle(td).fontSize);   // px
+    const min = 6.5;                                          // ~5pt
+    if (!td.classList.contains('pr-wrap')){
+      while (td.scrollWidth > td.clientWidth + 1 && size > min){ size -= 0.4; td.style.fontSize = size + 'px'; }
+    } else if (td.classList.contains('pr-head')){
+      while (lineCount(td) > 2 && size > min){ size -= 0.4; td.style.fontSize = size + 'px'; }
+    }
+  });
+  el.classList.remove('pr-measure');
+}
+function exportPdf(fromStr, toStr){
+  const sheets = buildReportSheets(fromStr, toStr);
+  const report = document.getElementById('printReport');
+  report.innerHTML = sheetToHtml(sheets[0]);
+  shrinkReportToFit(report);
+  document.body.classList.add('printing-report');
+  // the browser suggests the page title as the PDF file name
+  const oldTitle = document.title;
+  document.title = reportBaseName(fromStr, toStr);
+  // put things back on the next tap, once the print dialog is closed
+  setTimeout(() => {
+    document.addEventListener('pointerdown', () => {
+      document.title = oldTitle;
+      document.body.classList.remove('printing-report');
+    }, { once: true });
+  }, 600);
+  setTimeout(() => window.print(), 50);
+  logAction(`ייצוא ל-PDF · ${formatGregHe(fromStr)} – ${formatGregHe(toStr)}`);
+}
+document.getElementById('exportPdfBtn').addEventListener('click', () => {
+  const range = exportRange();
+  if (range) exportPdf(range.fromStr, range.toStr);
+});
+
+/* ---- Reserve duty periods ----
+   A period is stored on its own AND materialised into one reserve record per
+   day, so the calendar, the records list, the summary and the export all keep
+   working unchanged. Each generated record carries the period id, which is what
+   locks it in the form and lets a whole period be removed in one go. */
+const PERIODS_KEY = 'attendanceReservePeriods_v1';
+let reservePeriods = [];
+try { reservePeriods = JSON.parse(localStorage.getItem(PERIODS_KEY) || '[]'); } catch(err){ reservePeriods = []; }
+if (!Array.isArray(reservePeriods)) reservePeriods = [];
+
+/* One-time repair: periods created before work days inside them were marked.
+   Runs once per device, then never again, so a day you later un-mark by hand
+   stays un-marked. */
+(function markWorkDaysInExistingPeriods(){
+  const FLAG = 'attendanceReserveRepair_v1';
+  try { if (localStorage.getItem(FLAG)) return; } catch(err){ return; }
+  let changed = false;
+  for (const p of reservePeriods){
+    if (!p || !p.from || !p.to) continue;
+    for (const d of datesBetween(p.from, p.to)){
+      const rec = records[d];
+      if (rec && rec.type === 'work' && !rec.reserve){ rec.reserve = true; rec.period = p.id; changed = true; }
+    }
+  }
+  if (changed) saveRecords();
+  try { localStorage.setItem(FLAG, '1'); } catch(err){}
+})();
+
+const PERIODS_DELETED_KEY = 'attendancePeriodsDeleted_v1';
+let deletedPeriods = {};
+try { deletedPeriods = JSON.parse(localStorage.getItem(PERIODS_DELETED_KEY) || '{}') || {}; } catch(err){ deletedPeriods = {}; }
+if (typeof deletedPeriods !== 'object' || Array.isArray(deletedPeriods)) deletedPeriods = {};
+let periodIdsSnapshot = new Set(reservePeriods.map(p => p.id));
+function savePeriods(opts){
+  const fromSync = !!(opts && opts.fromSync);
+  let changed = false;
+  if (!fromSync){
+    const now = Date.now();
+    const ids = new Set(reservePeriods.map(p => p.id));
+    for (const id of periodIdsSnapshot) if (!ids.has(id)){ deletedPeriods[id] = now; changed = true; }
+    for (const id of ids) if (!periodIdsSnapshot.has(id)) changed = true;
+  }
+  try {
+    localStorage.setItem(PERIODS_KEY, JSON.stringify(reservePeriods));
+    localStorage.setItem(PERIODS_DELETED_KEY, JSON.stringify(deletedPeriods));
+  } catch(err){ alert('שמירת תקופת המילואים נכשלה - ייתכן שאחסון הדפדפן מלא או חסום.'); return false; }
+  periodIdsSnapshot = new Set(reservePeriods.map(p => p.id));
+  if (changed){ scheduleSync(); scheduleAutoBackup(); }
+  return true;
+}
+function datesBetween(fromStr, toStr){
+  const out = [];
+  const end = dateStrToUTC(toStr);
+  for (let ms = dateStrToUTC(fromStr); ms <= end; ms += 86400000) out.push(utcToDateStr(ms));
+  return out;
+}
+/* Reserve days inside the period's dates, however they were entered. Counting
+   by the link alone undercounted after a backup was loaded with an older
+   version, which dropped the link. */
+function periodDayCount(id){
+  const p = reservePeriods.find(x => x.id === id);
+  if (!p) return 0;
+  return datesBetween(p.from, p.to).filter(d => isReserve(records[d])).length;
+}
+/* Re-attach reserve days that lost their link to the period they fall in, so
+   deleting a period removes all of its days. Runs on every start; only touches
+   days that have no link. */
+(function relinkPeriodDays(){
+  let changed = false;
+  for (const p of reservePeriods){
+    if (!p || !p.from || !p.to) continue;
+    for (const d of datesBetween(p.from, p.to)){
+      const rec = records[d];
+      if (isReserve(rec) && !rec.period){ rec.period = p.id; changed = true; }
+    }
+  }
+  if (changed) saveRecords();
+})();
+function addReservePeriod(fromStr, toStr){
+  const id = 'p' + Date.now().toString(36);
+  const all = datesBetween(fromStr, toStr);
+  let added = 0, marked = 0, skipped = 0;
+  for (const d of all){
+    const rec = records[d];
+    if (!rec){
+      records[d] = { type:'reserve', period:id, lines:[], note:'' };
+      added++;
+    } else if (rec.type === 'work' && !rec.reserve){
+      // worked during the period: the day keeps everything and is also marked reserve
+      rec.reserve = true;
+      rec.period = id;
+      marked++;
+    } else {
+      skipped++;                                   // vacation / sick / already reserve: left as is
+    }
+  }
+  if (added === 0 && marked === 0){
+    showPeriodMsg(`כל ${all.length} הימים בטווח כבר רשומים - לא נוספה תקופה`, false);
+    return;
+  }
+  reservePeriods.push({ id, from: fromStr, to: toStr });
+  if (!saveRecords() || !savePeriods()) return;
+  logAction(`נוספה תקופת מילואים ${formatGregHe(fromStr)} – ${formatGregHe(toStr)} · ${daysHe(added + marked)}`);
+  showPeriodMsg(
+    `נוספה תקופה של ${added + marked} ימי מילואים` +
+    (marked ? ` (מתוכם ${marked} ימי עבודה בתקופת מילואים)` : '') +
+    (skipped ? ` · ${skipped} ימים שכבר נרשמו נותרו כמו שהם` : ''),
+    true);
+  refreshAll();
+}
+function removeReservePeriod(id){
+  // A day where work was recorded keeps its record and only loses the reserve
+  // marker; a day that was nothing but reserve is removed outright.
+  // a day that was changed into a work day keeps its record and only loses the
+  // link; a day still marked as reserve is removed with the period
+  for (const d in records){
+    const rec = records[d];
+    if (rec.period !== id) continue;
+    if (rec.type === 'reserve') delete records[d];   // reserve only - goes with the period
+    else { delete rec.reserve; delete rec.period; }  // work was recorded - keep the day
+  }
+  const removed = reservePeriods.find(p => p.id === id);
+  reservePeriods = reservePeriods.filter(p => p.id !== id);
+  if (!saveRecords() || !savePeriods()) return;
+  if (removed) logAction(`נמחקה תקופת מילואים ${formatGregHe(removed.from)} – ${formatGregHe(removed.to)}`);
+  refreshAll();
+}
+function renderPeriods(){
+  const el = document.getElementById('periodsList');
+  if (!reservePeriods.length){
+    el.innerHTML = '<div class="empty-state">לא הוזנו תקופות מילואים</div>';
+    return;
+  }
+  const sorted = [...reservePeriods].sort((a, b) => b.from.localeCompare(a.from));
+  el.innerHTML = sorted.map(p => `
+    <div class="period-row">
+      <div class="period-main">
+        <div class="period-dates">${escapeHtml(formatGregHe(p.from))} – ${escapeHtml(formatGregHe(p.to))}</div>
+        <div class="period-sub">${periodDayCount(p.id)} ימי מילואים</div>
+      </div>
+      <button class="icon-btn" data-act="del-period" data-id="${escapeHtml(p.id)}" title="מחיקת התקופה">🗑</button>
+    </div>`).join('');
+}
+function showPeriodMsg(text, ok){
+  const el = document.getElementById('periodMsg');
+  el.textContent = text;
+  el.style.color = ok ? 'var(--green)' : 'var(--red)';
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 6000);
+}
+document.getElementById('addPeriodBtn').addEventListener('click', () => {
+  const from = document.getElementById('reserveFrom').value;
+  const to   = document.getElementById('reserveTo').value;
+  if (!from || !to){ showPeriodMsg('יש למלא את שני התאריכים', false); return; }
+  if (to < from){ showPeriodMsg('תאריך הסיום חייב להיות אחרי תאריך ההתחלה', false); return; }
+  addReservePeriod(from, to);
+});
+document.getElementById('periodsList').addEventListener('click', e => {
+  const btn = e.target.closest('.icon-btn[data-act="del-period"]');
+  if (!btn) return;
+  const p = reservePeriods.find(x => x.id === btn.dataset.id);
+  if (!p) return;
+  const n = periodDayCount(p.id);
+  if (!confirm(`למחוק את תקופת המילואים ${formatGregHe(p.from)} – ${formatGregHe(p.to)} ואת ${n} הימים שנרשמו בה?`)) return;
+  removeReservePeriod(p.id);
+});
+
+/* Days generated by a period are edited through the period, not day by day. */
+function lockedPeriodFor(dateStr){
+  const rec = records[dateStr];
+  return (rec && rec.period) ? reservePeriods.find(p => p.id === rec.period) || null : null;
+}
+function updateFormLock(){
+  const dateStr = document.getElementById('dateInput').value;
+  const p = lockedPeriodFor(dateStr);
+  const lock = document.getElementById('formLock');
+  const body = document.getElementById('formBody');
+  body.classList.remove('form-disabled');   // everything stays editable
+  if (p){
+    lock.textContent = `יום זה שייך לתקופת מילואים · ${formatGregHe(p.from)} – ${formatGregHe(p.to)}`;
+    lock.style.display = 'block';
+  } else if (records[dateStr] && records[dateStr].period){
+    lock.textContent = 'יום זה שייך לתקופת מילואים.';
+    lock.style.display = 'block';
+  } else {
+    lock.style.display = 'none';
+  }
+}
+function refreshAll(){
+  renderRecords();
+  renderPeriods();
+  renderClients();
+  renderBackupReminder();
+  updateExportTotals();
+  renderSummary();
+  showAlreadySavedNotice();
+  updateFormLock();
+  renderCalendar();
+}
+
+/* ---- Backup reminder ----
+   localStorage is tied to the file's path, so an app update in a new location
+   starts empty. A quiet nudge once a fortnight is cheap insurance. */
+const BACKUP_KEY = 'attendanceLastBackup_v1';
+const BACKUP_REMIND_DAYS = 14;
+function markBackupDone(){
+  try { localStorage.setItem(BACKUP_KEY, new Date().toISOString()); } catch(err){}
+  renderBackupReminder();
+}
+function renderBackupReminder(){
+  renderSafety();
+  const el = document.getElementById('backupReminder');
+  const count = Object.keys(records).length;
+  if (count === 0){ el.style.display = 'none'; return; }
+  let last = null;
+  try { last = localStorage.getItem(BACKUP_KEY); } catch(err){}
+  if (!last){
+    el.textContent = 'עדיין לא נשמר גיבוי במכשיר הזה.';
+    el.style.display = 'block';
+    return;
+  }
+  const days = Math.floor((Date.now() - Date.parse(last)) / 86400000);
+  if (isNaN(days) || days < BACKUP_REMIND_DAYS){ el.style.display = 'none'; return; }
+  el.textContent = `הגיבוי האחרון נשמר לפני ${days} ימים.`;
+  el.style.display = 'block';
+}
+
+/* ---- Clients ----
+   Renaming to a name that already exists merges the two, which is the usual
+   reason to rename in the first place (a typo split one client into two). */
+/* The card follows the month chosen in "סיכום חודשי" (the current month by
+   default), the same way the days list does. "Cumulative" lifts the filter. */
+let clientsCumulative = false;
+function fieldTotals(field, monthStr){
+  const totals = new Map();
+  for (const d in records){
+    if (monthStr && d.slice(0, 7) !== monthStr) continue;
+    for (const l of getLines(records[d]))
+      if (l[field]) totals.set(l[field], (totals.get(l[field]) || 0) + (l.h || 0));
+  }
+  return [...totals.entries()].sort((a, b) => a[0].localeCompare(b[0], 'he'));
+}
+function renderNameList(elId, field, emptyText, monthStr){
+  const el = document.getElementById(elId);
+  const list = fieldTotals(field, monthStr);
+  if (!list.length){
+    el.innerHTML = `<div class="empty-state">${emptyText}</div>`;
+    return;
+  }
+  el.innerHTML = list.map(([name, hrs]) => `
+    <div class="client-row">
+      <div class="client-name">${escapeHtml(name)}</div>
+      <div class="client-hours">${Math.round(hrs * 100) / 100} ש׳</div>
+      <button class="icon-btn" data-act="rename" data-field="${field}" data-name="${escapeHtml(name)}" title="שינוי שם">✎</button>
+    </div>`).join('');
+}
+/* Grouped view: one block per work type with the clients worked on under it
+   (or the other way round), hours per pair. Same month / cumulative scope. */
+const NO_CLIENT = '(ללא לקוח)', NO_KIND = '(ללא סוג)';
+let clientsView = 'flat';
+try { clientsView = localStorage.getItem('attendanceClientsView_v1') || 'flat'; } catch(err){}
+function crossTotals(outer, monthStr){
+  const inner = outer === 'k' ? 'c' : 'k';
+  const blank = f => f === 'k' ? NO_KIND : NO_CLIENT;
+  const groups = new Map();
+  for (const d in records){
+    if (monthStr && d.slice(0, 7) !== monthStr) continue;
+    for (const l of getLines(records[d])){
+      if (!l.c && !l.k) continue;                     // free text only
+      const g = l[outer] || blank(outer);
+      const i = l[inner] || blank(inner);
+      if (!groups.has(g)) groups.set(g, { total: 0, items: new Map() });
+      const grp = groups.get(g);
+      grp.total += (l.h || 0);
+      grp.items.set(i, (grp.items.get(i) || 0) + (l.h || 0));
+    }
+  }
+  // alphabetical, with the "(ללא ...)" placeholders always last
+  const isBlank = n => n === NO_CLIENT || n === NO_KIND;
+  const byName = (a, b) => (isBlank(a[0]) - isBlank(b[0])) || a[0].localeCompare(b[0], 'he');
+  return [...groups.entries()].sort(byName)
+    .map(([name, g]) => ({ name, total: g.total, items: [...g.items.entries()].sort(byName) }));
+}
+function renderGrouped(outer, monthStr){
+  const el = document.getElementById('clientsGrouped');
+  const groups = crossTotals(outer, monthStr);
+  const r = n => Math.round(n * 100) / 100;
+  if (!groups.length){
+    el.innerHTML = `<div class="empty-state">לא הוזנו שעות ללקוחות ${monthStr ? 'בחודש זה' : ''}</div>`;
+    return;
+  }
+  el.innerHTML = groups.map(g => {
+    const placeholder = (g.name === NO_CLIENT || g.name === NO_KIND);
+    const rename = placeholder ? '' :
+      `<button class="icon-btn" data-act="rename" data-field="${outer}" data-name="${escapeHtml(g.name)}" title="שינוי שם">✎</button>`;
+    return `<div class="group">
+      <div class="group-head">
+        <div class="client-name">${escapeHtml(g.name)}</div>
+        <div class="client-hours">${r(g.total)} ש׳</div>${rename}
+      </div>
+      ${g.items.map(([name, hrs]) => `
+      <div class="group-item">
+        <div class="client-name">${escapeHtml(name)}</div>
+        <div class="client-hours">${r(hrs)} ש׳</div>
+      </div>`).join('')}
+    </div>`;
+  }).join('');
+}
+function renderClients(){
+  const picked = document.getElementById('summaryMonth').value;
+  const monthStr = clientsCumulative ? '' : picked;
+  const where = monthStr ? 'בחודש זה' : '';
+  document.querySelectorAll('#clientsView .view-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.view === clientsView));
+  const flat = clientsView === 'flat';
+  document.getElementById('clientsFlat').style.display = flat ? 'block' : 'none';
+  document.getElementById('clientsGrouped').style.display = flat ? 'none' : 'block';
+  if (flat){
+    renderNameList('clientsList', 'c', `לא הוזנו לקוחות ${where}`.trim(), monthStr);
+    renderNameList('kindsList',   'k', `לא הוזנו סוגי עבודה ${where}`.trim(), monthStr);
+  } else {
+    renderGrouped(clientsView === 'byKind' ? 'k' : 'c', monthStr);
+  }
+  document.getElementById('clientsScope').textContent =
+    monthStr ? `${monthLabelHe(monthStr)} · שעות בחודש זה` : 'מצטבר · כל השעות שנרשמו';
+  document.getElementById('clientsToggle').innerHTML = !picked ? '' :
+    (clientsCumulative
+      ? '<span class="link-like" data-act="clients-month">הצגת החודש הנבחר בלבד</span>'
+      : '<span class="link-like" data-act="clients-all">הצגת המצטבר</span>');
+}
+function renameValue(field, oldName, newName){
+  let touched = 0;
+  for (const d in records){
+    const lines = getLines(records[d]);
+    let changed = false;
+    for (const l of lines) if (l[field] === oldName){ l[field] = newName; changed = true; }
+    if (changed){
+      records[d].lines = lines;
+      records[d].note = linesToText(lines);
+      touched++;
+    }
+  }
+  return touched;
+}
+function handleRenameClick(e){
+  const btn = e.target.closest('.icon-btn[data-act="rename"]');
+  if (!btn) return;
+  const field = btn.dataset.field;
+  const what = field === 'k' ? 'סוג העבודה' : 'הלקוח';
+  const oldName = btn.dataset.name;
+  const input = prompt(`שם חדש עבור ${what} "${oldName}":`, oldName);
+  if (input === null) return;
+  const newName = input.trim();
+  if (!newName || newName === oldName) return;
+  const exists = fieldTotals(field).some(([n]) => n === newName);
+  if (exists && !confirm(`"${newName}" כבר קיים. למזג את "${oldName}" לתוכו?`)) return;
+  const touched = renameValue(field, oldName, newName);
+  if (!saveRecords()) return;
+  logAction(`${exists ? 'מוזג' : 'שונה שם'} ${field === 'k' ? 'סוג עבודה' : 'לקוח'}: "${oldName}" ← "${newName}" · ${daysHe(touched)}`);
+  renderClients();
+  renderRecords();
+  alert(`השם עודכן ב-${touched} ימים.`);
+}
+document.getElementById('clientsList').addEventListener('click', handleRenameClick);
+document.getElementById('clientsToggle').addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  clientsCumulative = (el.dataset.act === 'clients-all');
+  renderClients();
+});
+document.getElementById('kindsList').addEventListener('click', handleRenameClick);
+document.getElementById('clientsGrouped').addEventListener('click', handleRenameClick);
+document.getElementById('clientsView').addEventListener('click', e => {
+  const b = e.target.closest('.view-btn');
+  if (!b) return;
+  clientsView = b.dataset.view;
+  try { localStorage.setItem('attendanceClientsView_v1', clientsView); } catch(err){}
+  renderClients();
+});
+
+let logShowAll = false;
+const LOG_SHOWN = 15;
+function renderLog(){
+  const el = document.getElementById('logList');
+  const toggle = document.getElementById('logToggle');
+  if (!el) return;
+  if (!actionLog.length){
+    el.innerHTML = '<div class="empty-state">עדיין אין פעולות ביומן</div>';
+    toggle.innerHTML = '';
+    return;
+  }
+  const newestFirst = [...actionLog].reverse();
+  const shown = logShowAll ? newestFirst : newestFirst.slice(0, LOG_SHOWN);
+  const two = n => String(n).padStart(2, '0');
+  let lastDay = '', html = '';
+  for (const x of shown){
+    const d = new Date(x.t);
+    const day = `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()}`;
+    if (day !== lastDay){ html += `<div class="log-day">${day}</div>`; lastDay = day; }
+    // "before:" part in grey, so the new state stands out
+    // split first, escape each piece after - so the wrapping never touches the escaping
+    const text = x.s.split(/(\d{2}\/\d{2}\/\d{4}|\d{2}:\d{2}|[A-Za-z]+)/)
+      .map((part, i) => i % 2 ? `<bdi>${escapeHtml(part)}</bdi>` : escapeHtml(part)).join('')
+      .replace(/ · לפני: (.*) · אחרי: /, ' · <span class="log-was">לפני: $1</span> · אחרי: ');
+    html += `<div class="log-row"><div class="log-time">${two(d.getHours())}:${two(d.getMinutes())}</div><div class="log-text">${text}</div></div>`;
+  }
+  el.innerHTML = html;
+  const more = actionLog.length > LOG_SHOWN
+    ? (logShowAll
+        ? '<span class="link-like" data-act="log-less">הצגת האחרונים בלבד</span>'
+        : `<span class="link-like" data-act="log-all">הצגת הכל (${actionLog.length})</span>`)
+    : '';
+  toggle.innerHTML = more + '<span class="link-like log-clear" data-act="log-clear">ניקוי היומן</span>';
+}
+document.getElementById('logToggle').addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  if (el.dataset.act === 'log-clear'){
+    if (!confirm('למחוק את כל היומן? הנתונים עצמם לא יימחקו.')) return;
+    actionLog = []; saveLog();
+  } else {
+    logShowAll = (el.dataset.act === 'log-all');
+  }
+  renderLog();
+});
+
+function showBackupMsg(text, ok){
+  const el = document.getElementById('backupMsg');
+  el.textContent = text;
+  el.style.color = ok ? 'var(--green)' : 'var(--red)';
+  el.style.display = 'block';
+}
+/* ---- Backup file ----
+   One builder for the manual button and for the automatic copy. */
+function two(n){ return String(n).padStart(2, '0'); }
+function downloadBackup(auto){
+  const now = new Date();
+  const payload = { app:'attendance', version:2, savedAt:now.toISOString(), records,
+                    periods:reservePeriods, log: actionLog };
+  const blob = new Blob([JSON.stringify(payload)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  // dotted day.month.year, to match the Hebrew reading order of the file name
+  const stamp = `${two(now.getDate())}.${two(now.getMonth()+1)}.${now.getFullYear()} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`;
+  const a = document.createElement('a');
+  a.href = url; a.download = `גיבוי נוכחות ${stamp}.json`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  const count = Object.keys(records).length;
+  try { localStorage.setItem(AUTO_KEY, JSON.stringify({ t:now.toISOString(), sig:dataSignature(), n:count })); } catch(err){}
+  markBackupDone();
+  renderSafety();
+  return count;
+}
+document.getElementById('backupBtn').addEventListener('click', () => {
+  const count = downloadBackup(false);
+  showBackupMsg(`נשמר גיבוי של ${count} ימים ✓`, true);
+  logAction(`נשמר גיבוי · ${daysHe(count)}`);
+});
+
+/* ---- Automatic backup file ----
+   Without sync: a file after every change. With sync working: one a day, as a
+   second copy that does not depend on GitHub. Browsers allow a download only
+   right after a tap, so anything left over from last time waits for the first
+   tap after opening. An empty app never writes a backup. */
+function dataSignature(){
+  const text = canon([records, [...reservePeriods].sort((a, b) => a.id.localeCompare(b.id))]);
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return text.length + ':' + h;
+}
+function lastFileBackup(){
+  try { const x = JSON.parse(localStorage.getItem(AUTO_KEY) || 'null'); return x && typeof x.t === 'string' && !isNaN(Date.parse(x.t)) ? x : null; }
+  catch(err){ return null; }
+}
+function autoBackupDue(){
+  if (!Object.keys(records).length) return false;
+  const last = lastFileBackup();
+  if (!last) return true;
+  if (last.sig === dataSignature()) return false;
+  if (syncCfg && !syncLastError && syncCfg.last)
+    return new Date(last.t).toDateString() !== new Date().toDateString();
+  return true;
+}
+function runAutoBackup(){ if (autoReady && autoBackupDue()) downloadBackup(true); }
+function scheduleAutoBackup(){
+  if (!autoReady) return;
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(runAutoBackup, 400);
+}
+function whenHe(iso){
+  const d = new Date(iso);
+  const day = d.toDateString() === new Date().toDateString() ? 'היום' : `${two(d.getDate())}/${two(d.getMonth()+1)}`;
+  return `${day} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+/* The one line under the title: is the data safe right now, and if not - why. */
+function renderSafety(){
+  const el = document.getElementById('safety');
+  if (!autoReady) return;
+  const count = Object.keys(records).length;
+  document.getElementById('emptyCard').style.display = count || syncBusy ? 'none' : 'block';
+  const last = lastFileBackup();
+  const file = last ? `קובץ גיבוי אחרון: ${whenHe(last.t)}` : 'עדיין אין קובץ גיבוי';
+  document.getElementById('autoBackupLine').textContent = file + (last && typeof last.n === 'number' ? ` · ${daysHe(last.n)}` : '');
+  let cls, text;
+  if (syncCfg){
+    const hard = ['auth', 'norepo', 'forbidden', 'decrypt', 'badfile', 'public'].includes(syncLastError);
+    const stale = !syncCfg.last || Date.now() - Date.parse(syncCfg.last) > 3 * DAY_MS;
+    if (hard){ cls = 'bad'; text = `הגיבוי האוטומטי נעצר: ${SYNC_ERRORS[syncLastError]}`; }
+    else if (syncBusy){ cls = 'mid'; text = 'מגבה...'; }
+    else if (stale){ cls = 'bad'; text = syncCfg.last ? `לא גובה בסנכרון מאז ${whenHe(syncCfg.last)} · ${file}` : `הסנכרון עוד לא הצליח · ${file}`; }
+    else if (syncLastError){ cls = 'mid'; text = `סונכרן ${whenHe(syncCfg.last)} · שינויים חדשים יגובו כשיהיה חיבור`; }
+    else { cls = 'ok'; text = `הכול מגובה · סונכרן ${whenHe(syncCfg.last)}`; }
+  } else if (!count){ cls = 'bad'; text = 'אין נתונים, והסנכרון לא מחובר'; }
+  else if (last){ cls = 'mid'; text = `${file} · הסנכרון לא מחובר`; }
+  else { cls = 'bad'; text = 'הנתונים עדיין לא מגובים'; }
+  el.className = 'safety safety-' + cls;
+  el.textContent = text;
+}
+function goToSync(){ document.getElementById('syncCard').scrollIntoView({ behavior:'smooth', block:'start' }); }
+document.getElementById('safety').addEventListener('click', goToSync);
+document.getElementById('emptySyncBtn').addEventListener('click', goToSync);
+document.getElementById('emptyFileBtn').addEventListener('click', () => document.getElementById('restoreFile').click());
+
+/* ---- Version ---- */
+const APP_VERSION = '2.0', APP_DATE = '27/12/2026';
+async function checkVersion(){
+  const el = document.getElementById('verLine');
+  const mine = `גרסה ${APP_VERSION} · ${APP_DATE}`;
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost'){ el.textContent = mine; return; }
+  el.textContent = `${mine} · בודק עדכון...`;
+  try {
+    const r = await fetch('version.json', { cache:'no-store' });
+    if (!r.ok) throw 0;
+    const v = await r.json();
+    if (v.version === APP_VERSION) el.textContent = `${mine} · זו הגרסה האחרונה`;
+    else {
+      el.innerHTML = `${escapeHtml(mine)} · <span class="link-like" id="verUpdate">יש גרסה חדשה - לחיצה לעדכון</span>`;
+      document.getElementById('verUpdate').addEventListener('click', () => location.reload());
+    }
+  } catch(err){ el.textContent = `${mine} · אין חיבור, לא נבדק עדכון`; }
+}
+
+document.getElementById('restoreBtn').addEventListener('click', () => {
+  document.getElementById('restoreFile').click();
+});
+document.getElementById('restoreFile').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); }
+    catch(err){ showBackupMsg('הקובץ אינו קובץ גיבוי תקין', false); return; }
+    const incoming = (data && data.records && typeof data.records === 'object') ? data.records : null;
+    if (!incoming){ showBackupMsg('הקובץ אינו קובץ גיבוי תקין', false); return; }
+    const { clean, skipped } = sanitizeRecords(incoming);
+    const incomingCount = Object.keys(clean).length;
+    if (incomingCount === 0){
+      showBackupMsg('לא נמצאו רשומות תקינות בקובץ', false);
+      e.target.value = ''; return;
+    }
+    const existingCount = Object.keys(records).length;
+    let msg = `לטעון ${incomingCount} ימים מהגיבוי?`;
+    if (existingCount > 0) msg += `\nימים שקיימים כבר באותו תאריך יוחלפו בגרסה מהגיבוי. שאר הימים יישמרו.`;
+    if (!confirm(msg)) { e.target.value = ''; return; }
+    // merge: backup wins on conflicting dates, existing dates not in backup are kept
+    for (const dateStr in clean) records[dateStr] = clean[dateStr];
+    // reserve periods travel in the file too; ones already here are kept as they are
+    let periodsAdded = false;
+    for (const p of cleanPeriods(data.periods))
+      if (!reservePeriods.some(x => x.id === p.id)){ reservePeriods.push(p); delete deletedPeriods[p.id]; periodsAdded = true; }
+    if (!saveRecords()) { e.target.value = ''; return; }
+    if (periodsAdded) savePeriods();
+    resetFormKeepDate();
+    renderRecords();
+    renderClients();
+    renderPeriods();
+    renderSafety();
+    renderBackupReminder();
+    updateExportTotals();
+    renderSummary();
+    showAlreadySavedNotice();
+    renderCalendar();
+    // bring the log along: keep plain-text entries only, skip ones already here
+    if (Array.isArray(data.log)){
+      const seen = new Set(actionLog.map(x => x.t + '|' + x.s));
+      for (const x of data.log){
+        if (!x || typeof x.t !== 'string' || typeof x.s !== 'string' || isNaN(Date.parse(x.t))) continue;
+        if (!seen.has(x.t + '|' + x.s)){ actionLog.push({ t: x.t, s: x.s }); seen.add(x.t + '|' + x.s); }
+      }
+      actionLog.sort((a, b) => a.t.localeCompare(b.t));
+      saveLog();
+    }
+    logAction(`נטען גיבוי · ${daysHe(incomingCount)}` + (skipped ? ` · ${skipped} רשומות לא תקינות דולגו` : ''));
+    showBackupMsg(
+      `נטענו ${incomingCount} ימים מהגיבוי ✓` + (skipped ? ` (${skipped} רשומות לא תקינות דולגו)` : ''),
+      true);
+    e.target.value = '';
+  };
+  reader.onerror = () => showBackupMsg('שגיאה בקריאת הקובץ', false);
+  reader.readAsText(file);
+});
+
+/* ---- Monthly calendar ---- */
+const GREG_MONTH_HE = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+let calYear, calMonth; // calMonth is 0-based
+
+function calDotsFor(rec){
+  const dots = [];
+  if (!rec) return dots;
+  if (rec.type === 'work') dots.push('dot-work');
+  if (rec.type === 'vacation' || rec.type === 'vacationHalf' || rec.half === 'vacationHalf') dots.push('dot-vacation');
+  if (rec.type === 'sick' || rec.type === 'sickHalf' || rec.type === 'sickChild' || rec.half === 'sickHalf') dots.push('dot-sick');
+  if (rec.type === 'reserve' || rec.reserve) dots.push('dot-reserve');
+  if (rec.homeHours > 0) dots.push('dot-home');
+  if (rec.type === 'holiday') dots.push('dot-holiday');
+  return dots;
+}
+
+function renderCalendar(){
+  const daysInMonthCount = new Date(Date.UTC(calYear, calMonth + 1, 0)).getUTCDate();
+  const hebFirst = gregToHebrew(Date.UTC(calYear, calMonth, 1));
+  const hebLast = gregToHebrew(Date.UTC(calYear, calMonth, daysInMonthCount));
+  let hebSpan = '';
+  if (hebFirst && hebLast){
+    const yearHe = toHebrewNumeral(hebLast.year % 1000);
+    hebSpan = (hebFirst.month === hebLast.month)
+      ? `${MONTH_HEB[hebFirst.month]} ${yearHe}`
+      : `${MONTH_HEB[hebFirst.month]}–${MONTH_HEB[hebLast.month]} ${yearHe}`;
+  }
+  document.getElementById('calMonthLabel').innerHTML =
+    `${GREG_MONTH_HE[calMonth]} ${calYear}` +
+    (hebSpan ? `<span class="cal-month-heb">${hebSpan}</span>` : '');
+
+  const wdEl = document.getElementById('calWeekdays');
+  wdEl.innerHTML = ['א','ב','ג','ד','ה','ו','ש'].map(d => `<div>${d}</div>`).join('');
+
+  const firstWeekday = new Date(Date.UTC(calYear, calMonth, 1)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(calYear, calMonth + 1, 0)).getUTCDate();
+
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const selectedStr = document.getElementById('dateInput').value;
+
+  const cells = [];
+  for (let i = 0; i < firstWeekday; i++) cells.push('<div class="cal-cell empty"></div>');
+
+  for (let d = 1; d <= daysInMonth; d++){
+    const dateStr = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const ms = dateStrToUTC(dateStr);
+    const wd = new Date(ms).getUTCDay();
+    const hol = getHoliday(gregToHebrew(ms), ms);
+    const rec = records[dateStr];
+
+    const classes = ['cal-cell'];
+    if (hol) classes.push('holiday');
+    else if (wd === 6) classes.push('shabbat');
+    if (dateStr === todayStr) classes.push('today');
+    if (dateStr === selectedStr) classes.push('selected');
+
+    const dots = calDotsFor(rec).map(c => `<i class="dot ${c}"></i>`).join('');
+    const dayH = rec ? dayTotalHours(rec) : 0;
+    const hoursTxt = dayH > 0 ? escapeHtml(Math.round(dayH * 100) / 100) : '';
+    const heb = gregToHebrew(ms);
+    const hebDay = toHebrewNumeral(heb.day);
+    const title = hol ? hol.name : (rec ? recordLabel(rec) : '');
+
+    cells.push(
+      `<div class="${classes.join(' ')}" data-date="${escapeHtml(dateStr)}"${title ? ` title="${escapeHtml(title)}"` : ''}>` +
+      `<span class="cal-daynum">${d}</span>` +
+      `<span class="cal-heb">${hebDay}</span>` +
+      `<span class="cal-hours">${hoursTxt}</span>` +
+      `<span class="cal-dots">${dots}</span>` +
+      `</div>`
+    );
+  }
+  document.getElementById('calDays').innerHTML = cells.join('');
+}
+
+document.getElementById('calDays').addEventListener('click', (e) => {
+  const cell = e.target.closest('.cal-cell');
+  if (!cell || !cell.dataset.date) return;
+  document.getElementById('dateInput').value = cell.dataset.date;
+  updateDatePreview();
+  resetFormKeepDate();
+  showAlreadySavedNotice();
+  renderCalendar();
+  window.scrollTo({top:0, behavior:'smooth'});
+});
+document.getElementById('calPrev').addEventListener('click', () => {
+  calMonth--; if (calMonth < 0){ calMonth = 11; calYear--; }
+  renderCalendar();
+});
+document.getElementById('calNext').addEventListener('click', () => {
+  calMonth++; if (calMonth > 11){ calMonth = 0; calYear++; }
+  renderCalendar();
+});
+
+/* ---- Init ---- */
+(function init(){
+  const todayStr = renderToday();
+  document.getElementById('dateInput').value = todayStr;
+  updateDatePreview();
+  setTypes(['work']);
+  renderLines([]);
+  showAlreadySavedNotice();
+  renderClients();
+  renderPeriods();
+  renderBackupReminder();
+
+  const now = new Date();
+  const curMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  document.getElementById('exportMonth').value = curMonth;
+  document.getElementById('exportFrom').value = `${curMonth}-01`;
+  document.getElementById('exportTo').value = lastDayOfMonth(curMonth);
+  updateExportTotals();
+
+  const monthStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  document.getElementById('summaryMonth').value = monthStr;
+  renderSummary();
+  renderRecords();   // after the month is set, so the list opens on this month
+  renderClients();
+  renderLog();
+  updateFormLock();
+
+  calYear = now.getFullYear();
+  calMonth = now.getMonth();
+  renderCalendar();
+
+  // ask the browser not to clear this app's data on its own when space runs low
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch(err){}
+  // offline support + automatic updates (only when served as a site)
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+
+  // opened from the published address: the data repository is this one plus "-data"
+  if (location.hostname.endsWith('.github.io')){
+    document.getElementById('syncOwner').value = location.hostname.split('.')[0];
+    document.getElementById('syncRepo').value = location.pathname.split('/')[1] + '-data';
+  }
+  autoReady = true;
+  document.addEventListener('click', () => setTimeout(runAutoBackup, 400), { once:true });
+  renderSync();
+  checkVersion();
+  syncReady = true;
+  if (syncCfg) runSync();
+})();
+</script>
+<script>
+/* ===== Minimal offline .xlsx writer (hand-built OOXML + stored ZIP) =====
+   Produces a workbook with Calibri font, right-to-left sheet direction,
+   and right-aligned cells throughout — no external library needed. */
+/* Minimal offline .xlsx writer: hand-built OOXML + stored (uncompressed) ZIP.
+   Supports named styles (fonts/fills/borders/alignment/number formats),
+   merged cells, frozen panes, column widths and row heights.
+   No external dependencies. */
+
+/* ---------- CRC32 ---------- */
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+function crc32(bytes) {
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+/* ---------- helpers ---------- */
+function strToBytes(str) { return new TextEncoder().encode(str); }
+function u16(n) { return [n & 0xFF, (n >> 8) & 0xFF]; }
+function u32(n) { return [n & 0xFF, (n >> 8) & 0xFF, (n >> 16) & 0xFF, (n >>> 24) & 0xFF]; }
+function xmlEscape(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+}
+function colLetters(n) {
+  let s = ''; n += 1;
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+
+/* ---------- ZIP (store method, no compression) ---------- */
+function buildZip(files) {
+  const localParts = [], centralParts = [];
+  let offset = 0;
+  const time = 0, date = 0x21; // fixed 1980-01-01
+
+  for (const f of files) {
+    const nameBytes = strToBytes(f.name);
+    const data = f.data;
+    const crc = crc32(data), size = data.length;
+
+    const localHeaderBytes = new Uint8Array([
+      ...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(0),
+      ...u16(time), ...u16(date),
+      ...u32(crc), ...u32(size), ...u32(size),
+      ...u16(nameBytes.length), ...u16(0)
+    ]);
+    localParts.push(localHeaderBytes, nameBytes, data);
+
+    centralParts.push(new Uint8Array([
+      ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(0),
+      ...u16(time), ...u16(date),
+      ...u32(crc), ...u32(size), ...u32(size),
+      ...u16(nameBytes.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+      ...u32(0), ...u32(offset)
+    ]), nameBytes);
+
+    offset += localHeaderBytes.length + nameBytes.length + size;
+  }
+
+  const centralStart = offset;
+  let centralSize = 0;
+  for (const p of centralParts) centralSize += p.length;
+
+  const eocd = new Uint8Array([
+    ...u32(0x06054b50), ...u16(0), ...u16(0),
+    ...u16(files.length), ...u16(files.length),
+    ...u32(centralSize), ...u32(centralStart), ...u16(0)
+  ]);
+
+  const out = new Uint8Array(offset + centralSize + eocd.length);
+  let p = 0;
+  for (const part of localParts) { out.set(part, p); p += part.length; }
+  for (const part of centralParts) { out.set(part, p); p += part.length; }
+  out.set(eocd, p);
+  return out;
+}
+
+/* ---------- Style definitions ----------
+   Fonts / fills / borders are declared once; STYLES maps a friendly name
+   to a cellXfs index used by cells as their `style` property. */
+const FONTS = [
+  '<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>',                                    // 0 base
+  '<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>',                                // 1 bold
+  '<font><b/><sz val="16"/><color rgb="FF1F3864"/><name val="Calibri"/><family val="2"/></font>',          // 2 title
+  '<font><sz val="12"/><color rgb="FF605E5C"/><name val="Calibri"/><family val="2"/></font>',              // 3 subtitle
+  '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>',          // 4 header
+  '<font><b/><sz val="12"/><color rgb="FF1F3864"/><name val="Calibri"/><family val="2"/></font>'           // 5 section
+];
+const FILLS = [
+  '<fill><patternFill patternType="none"/></fill>',                                                        // 0
+  '<fill><patternFill patternType="gray125"/></fill>',                                                     // 1 (reserved)
+  '<fill><patternFill patternType="solid"><fgColor rgb="FF185ABD"/><bgColor indexed="64"/></patternFill></fill>', // 2 header blue
+  '<fill><patternFill patternType="solid"><fgColor rgb="FFF3F2F1"/><bgColor indexed="64"/></patternFill></fill>', // 3 shabbat grey
+  '<fill><patternFill patternType="solid"><fgColor rgb="FFFDECEA"/><bgColor indexed="64"/></patternFill></fill>', // 4 holiday red
+  '<fill><patternFill patternType="solid"><fgColor rgb="FFEAF1FC"/><bgColor indexed="64"/></patternFill></fill>'  // 5 summary blue
+];
+const THIN = '<left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom>';
+const BORDERS = [
+  '<border><left/><right/><top/><bottom/><diagonal/></border>',   // 0 none
+  `<border>${THIN}<diagonal/></border>`                            // 1 thin box
+];
+// numFmtId 0 = General: 31 shows as 31, 7.5 shows as 7.5, with no trailing
+// decimal point. (A custom "0.##" always renders the decimal separator, which
+// in an RTL sheet appears as ".31" instead of "31".)
+const NUMFMTS = '';
+
+// [font, fill, border, horizontal, numFmtId, wrap]
+const STYLE_DEFS = [
+  ['base',        0, 0, 0, 'center', 0, 0],
+  ['title',       2, 0, 0, 'center', 0, 0],
+  ['subtitle',    3, 0, 0, 'center', 0, 0],
+  ['subtitleRight',3,0, 0, 'right',  0, 0],
+  ['section',     5, 0, 0, 'right',  0, 0],   // "סיכום" – the only right-aligned label
+  ['header',      4, 2, 1, 'center', 0, 1],
+  ['cell',        0, 0, 1, 'center', 0, 0],
+  ['cellC',       0, 0, 1, 'center', 0, 0],
+  ['cellNum',     0, 0, 1, 'center', 0, 0],
+  ['cellNote',    0, 0, 1, 'center', 0, 1],   // free-text detail, wraps on newlines
+  ['cellGray',    0, 3, 1, 'center', 0, 0],
+  ['cellGrayC',   0, 3, 1, 'center', 0, 0],
+  ['cellGrayNum', 0, 3, 1, 'center', 0, 0],
+  ['cellGrayNote',0, 3, 1, 'center', 0, 1],
+  ['cellHol',     0, 4, 1, 'center', 0, 0],
+  ['cellHolC',    0, 4, 1, 'center', 0, 0],
+  ['cellHolNum',  0, 4, 1, 'center', 0, 0],
+  ['cellHolNote', 0, 4, 1, 'center', 0, 1],
+  ['sumLabel',    1, 5, 1, 'center', 0, 0, 1],   // shrinks long labels to fit
+  ['sumNum',      1, 5, 1, 'center', 0, 0],
+  ['sumText',     1, 5, 1, 'center', 0, 0]
+];
+const STYLES = {};
+STYLE_DEFS.forEach((d, i) => { STYLES[d[0]] = i; });
+
+function buildStylesXml() {
+  const xfs = STYLE_DEFS.map(([, font, fill, border, horiz, numFmt, wrap, shrink]) =>
+    `<xf numFmtId="${numFmt}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0"` +
+    ` applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"${numFmt ? ' applyNumberFormat="1"' : ''}>` +
+    `<alignment horizontal="${horiz}" vertical="center" readingOrder="2"` +
+    `${wrap ? ' wrapText="1"' : ''}${shrink ? ' shrinkToFit="1"' : ''}/></xf>`
+  ).join('');
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+${NUMFMTS}
+<fonts count="${FONTS.length}">${FONTS.join('')}</fonts>
+<fills count="${FILLS.length}">${FILLS.join('')}</fills>
+<borders count="${BORDERS.length}">${BORDERS.join('')}</borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="${STYLE_DEFS.length}">${xfs}</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+}
+
+/* ---------- Build workbook ----------
+   rows:      [{ cells:[{v, type:'s'|'n', style:'name'}], height?:number }]
+   merges:    ['A1:H1', ...]
+   freezeRow: number of rows to freeze at the top
+   colWidths: [number, ...]  */
+function buildWorkbookXlsx({ sheets, rows, colWidths, sheetName, merges, freezeRow }) {
+  // Single-sheet callers keep working; everything below iterates over `sheets`.
+  const sheetList = sheets && sheets.length
+    ? sheets
+    : [{ name: sheetName, rows, colWidths, merges, freezeRow }];
+  const contentTypes =
+`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+${sheetList.map((sh, i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
+</Types>`;
+
+  const rootRels =
+`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
+<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
+</Relationships>`;
+
+  const nowIso = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const coreXml =
+`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<dcterms:created xsi:type="dcterms:W3CDTF">${nowIso}</dcterms:created>
+<dcterms:modified xsi:type="dcterms:W3CDTF">${nowIso}</dcterms:modified>
+</cp:coreProperties>`;
+
+  const appXml =
+`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">
+<Application>דוח נוכחות</Application>
+</Properties>`;
+
+  const workbookRels =
+`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+${sheetList.map((sh, i) => `<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}
+<Relationship Id="rId${sheetList.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+  const workbookXml =
+`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets>${sheetList.map((sh, i) => `<sheet name="${xmlEscape(sh.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets>
+<calcPr calcId="191029" fullCalcOnLoad="1"/>
+</workbook>`;
+
+  const sheetToXml = ({ rows, colWidths, merges, freezeRow }) => {
+  const rowsXml = rows.map((row, ri) => {
+    const rowNum = ri + 1;
+    const cellsXml = (row.cells || []).map((cell, ci) => {
+      const ref = colLetters(ci) + rowNum;
+      const s = STYLES[cell.style] != null ? STYLES[cell.style] : STYLES.base;
+      // Formula cell: <f> holds the formula, <v> the cached result Excel shows
+      // until it recalculates (fullCalcOnLoad forces that on open).
+      if (cell.type === 'f' && cell.f) {
+        if (typeof cell.v === 'number' && isFinite(cell.v)) {
+          return `<c r="${ref}" s="${s}"><f>${xmlEscape(cell.f)}</f><v>${cell.v}</v></c>`;
+        }
+        if (typeof cell.v === 'string' && cell.v !== '') {
+          const cv = xmlEscape(cell.v).replace(/\r\n|\r|\n/g, '&#10;');
+          return `<c r="${ref}" t="str" s="${s}"><f>${xmlEscape(cell.f)}</f><v>${cv}</v></c>`;
+        }
+        return `<c r="${ref}" s="${s}"><f>${xmlEscape(cell.f)}</f></c>`;
+      }
+      if (cell.type === 'n' && cell.v !== '' && cell.v !== null && cell.v !== undefined) {
+        return `<c r="${ref}" s="${s}"><v>${cell.v}</v></c>`;
+      }
+      const val = (cell.v === null || cell.v === undefined) ? '' : String(cell.v);
+      if (val === '') return `<c r="${ref}" s="${s}"/>`;
+      // \r\n / \r / \n -> &#10; so Excel renders a real in-cell line break
+      const esc = xmlEscape(val).replace(/\r\n|\r|\n/g, '&#10;');
+      return `<c r="${ref}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${esc}</t></is></c>`;
+    }).join('');
+    const ht = row.height ? ` ht="${row.height}" customHeight="1"` : '';
+    return `<row r="${rowNum}"${ht}>${cellsXml}</row>`;
+  }).join('');
+
+  const colsXml = (colWidths && colWidths.length)
+    ? `<cols>${colWidths.map((w, i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>`
+    : '';
+
+  const mergesXml = (merges && merges.length)
+    ? `<mergeCells count="${merges.length}">${merges.map(r => `<mergeCell ref="${r}"/>`).join('')}</mergeCells>`
+    : '';
+
+  const paneXml = freezeRow
+    ? `<pane ySplit="${freezeRow}" topLeftCell="A${freezeRow+1}" activePane="bottomLeft" state="frozen"/>` +
+      `<selection pane="bottomLeft" activeCell="A${freezeRow+1}" sqref="A${freezeRow+1}"/>`
+    : '';
+
+  const maxCols = Math.max(1, ...rows.map(r => (r.cells || []).length));
+  const dimRef = `A1:${colLetters(maxCols - 1)}${rows.length || 1}`;
+
+  const sheetXml =
+`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<dimension ref="${dimRef}"/>
+<sheetViews><sheetView rightToLeft="1" workbookViewId="0" showGridLines="0">${paneXml}</sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="15"/>
+${colsXml}
+<sheetData>${rowsXml}</sheetData>
+${mergesXml}
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
+<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+
+  return sheetXml;
+  };
+
+  const parts = [
+    { name: '[Content_Types].xml', data: strToBytes(contentTypes) },
+    { name: '_rels/.rels', data: strToBytes(rootRels) },
+    { name: 'docProps/core.xml', data: strToBytes(coreXml) },
+    { name: 'docProps/app.xml', data: strToBytes(appXml) },
+    { name: 'xl/workbook.xml', data: strToBytes(workbookXml) },
+    { name: 'xl/_rels/workbook.xml.rels', data: strToBytes(workbookRels) },
+    { name: 'xl/styles.xml', data: strToBytes(buildStylesXml()) }
+  ];
+  sheetList.forEach((sh, i) => {
+    parts.push({ name: `xl/worksheets/sheet${i+1}.xml`, data: strToBytes(sheetToXml(sh)) });
+  });
+  return buildZip(parts);
+}
+
+if (typeof module !== 'undefined' && module.exports) { module.exports = { buildWorkbookXlsx, STYLES }; }
+
+</script>
+</body>
+</html>
