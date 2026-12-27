@@ -906,7 +906,7 @@
   <!-- Backup / restore -->
   <div class="card" id="cBackup">
     <div class="card-title">גיבוי ושחזור</div>
-    <div class="backup-note">קובץ גיבוי נשמר לבד בתיקיית ההורדות אחרי כל שינוי. כשהסנכרון מחובר מספיק קובץ אחד ביום. אפשר גם לשמור ידנית.</div>
+    <div class="backup-note">קובץ גיבוי נשמר לבד בתיקיית ההורדות, בשם "גיבוי נוכחות" עם התאריך והשעה. כשהסנכרון מחובר: קובץ אחד בכל כניסה, אם משהו השתנה. בלי סנכרון: אחרי כל שינוי.</div>
     <div class="backup-note" id="autoBackupLine"></div>
     <div class="backup-reminder" id="backupReminder"></div>
     <div class="btn-row">
@@ -3433,8 +3433,8 @@ document.getElementById('backupBtn').addEventListener('click', () => {
 });
 
 /* ---- Automatic backup file ----
-   Without sync: a file after every change. With sync working: one a day, as a
-   second copy that does not depend on GitHub. Browsers allow a download only
+   Without sync: a file after every change. With sync working: one per opening, if
+   anything changed, as a second copy that does not depend on GitHub. Browsers allow a download only
    right after a tap, so anything left over from last time waits for the first
    tap after opening. An empty app never writes a backup. */
 function dataSignature(){
@@ -3453,10 +3453,12 @@ function autoBackupDue(){
   if (!last) return true;
   if (last.sig === dataSignature()) return false;
   if (syncCfg && !syncLastError && syncCfg.last)
-    return new Date(last.t).toDateString() !== new Date().toDateString();
+    return !fileThisOpening || new Date(last.t).toDateString() !== new Date().toDateString();
   return true;
 }
-function runAutoBackup(){ if (autoReady && autoBackupDue()) downloadBackup(true); }
+var fileThisOpening = false;   // with sync on: one file per opening is enough
+function runAutoBackup(){ if (autoReady && autoBackupDue()){ downloadBackup(true); fileThisOpening = true; } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fileThisOpening = false; });
 function scheduleAutoBackup(){
   if (!autoReady) return;
   clearTimeout(autoTimer);
@@ -3484,7 +3486,8 @@ function renderSafety(){
     else if (syncBusy){ cls = 'mid'; text = 'מגבה...'; }
     else if (stale){ cls = 'bad'; text = syncCfg.last ? `לא גובה בסנכרון מאז ${whenHe(syncCfg.last)} · ${file}` : `הסנכרון עוד לא הצליח · ${file}`; }
     else if (syncLastError){ cls = 'mid'; text = `סונכרן ${whenHe(syncCfg.last)} · שינויים חדשים יגובו כשיהיה חיבור`; }
-    else { cls = 'ok'; text = `הכול מגובה · סונכרן ${whenHe(syncCfg.last)}`; }
+    else if (count && !last){ cls = 'mid'; text = `בגיטהאב: ${whenHe(syncCfg.last)} · קובץ במכשיר: עוד לא נשמר, יישמר בלחיצה הבאה`; }
+    else { cls = 'ok'; text = `הכול מגובה · בגיטהאב: ${whenHe(syncCfg.last)}` + (last ? ` · קובץ בהורדות: ${whenHe(last.t)}` : ''); }
   } else if (!count){ cls = 'bad'; text = 'אין נתונים, והסנכרון לא מחובר'; }
   else if (last){ cls = 'mid'; text = `${file} · הסנכרון לא מחובר`; }
   else { cls = 'bad'; text = 'הנתונים עדיין לא מגובים'; }
@@ -3515,7 +3518,7 @@ document.getElementById('emptyFileBtn').addEventListener('click', () => document
 })();
 
 /* ---- Version ---- */
-const APP_VERSION = '2.2', APP_DATE = '27/12/2026';
+const APP_VERSION = '2.3', APP_DATE = '27/12/2026';
 async function checkVersion(){
   const el = document.getElementById('verLine');
   const mine = `גרסה ${APP_VERSION} · ${APP_DATE}`;
@@ -3732,7 +3735,9 @@ document.getElementById('calNext').addEventListener('click', () => {
     document.getElementById('syncRepo').value = location.pathname.split('/')[1] + '-data';
   }
   autoReady = true;
-  document.addEventListener('click', () => setTimeout(runAutoBackup, 400), { once:true });
+  // every tap, not only the first: on a newly connected device the data arrives from
+  // sync after the first tap, and it needs a local file as well
+  document.addEventListener('click', scheduleAutoBackup);
   renderSync();
   checkVersion();
   syncReady = true;
