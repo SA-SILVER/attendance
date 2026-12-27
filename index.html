@@ -919,7 +919,7 @@
   <div class="card" id="syncCard">
     <div class="card-title">סנכרון וגיבוי אוטומטי</div>
     <div id="syncSetup">
-      <div class="backup-note">הנתונים ננעלים בסיסמה שלך בתוך המכשיר, ורק אז נשמרים במאגר פרטי בגיטהאב. גיטהאב רואה קובץ נעול בלבד. כל שינוי נשמר שם לבד. אם הנתונים נמחקים מהמכשיר, מזינים שוב את אותם פרטים והכול חוזר.</div>
+      <div class="backup-note">הנתונים ננעלים בסיסמה שלך בתוך המכשיר, ורק אז נשמרים במאגר פרטי בגיטהאב. גיטהאב רואה קובץ נעול בלבד. כל שינוי נשמר שם לבד. אם הנתונים נמחקים מהמכשיר, מזינים שוב את אותם פרטים והכול חוזר. החיבור הזה מגבה גם את שאר האפליקציות שלך במכשיר הזה.</div>
       <label for="syncOwner">שם החשבון בגיטהאב</label>
       <input type="text" id="syncOwner" class="ltr-input" autocomplete="off" autocapitalize="off" spellcheck="false">
       <label for="syncRepo">שם המאגר הפרטי לנתונים</label>
@@ -1571,7 +1571,7 @@ async function setupSync(){
   }
 }
 function disconnectSync(){
-  if (!confirm('לנתק את המכשיר הזה מהסנכרון?\nהנתונים במכשיר יישארו. מפתח הגישה ומפתח הנעילה יימחקו מהמכשיר.')) return;
+  if (!confirm('לנתק את המכשיר הזה מהסנכרון?\nהנתונים במכשיר יישארו. מפתח הגישה ומפתח הנעילה יימחקו מהמכשיר, וגם הגיבוי לגיטהאב של שאר האפליקציות ייעצר.')) return;
   try { localStorage.removeItem(SYNC_KEY); } catch(e){}
   syncCfg = null; syncLastError = null;
   clearTimeout(syncTimer);
@@ -3495,7 +3495,7 @@ document.getElementById('emptySyncBtn').addEventListener('click', goToSync);
 document.getElementById('emptyFileBtn').addEventListener('click', () => document.getElementById('restoreFile').click());
 
 /* ---- Version ---- */
-const APP_VERSION = '2.0', APP_DATE = '27/12/2026';
+const APP_VERSION = '2.1', APP_DATE = '27/12/2026';
 async function checkVersion(){
   const el = document.getElementById('verLine');
   const mine = `גרסה ${APP_VERSION} · ${APP_DATE}`;
