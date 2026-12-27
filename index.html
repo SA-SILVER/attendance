@@ -906,8 +906,8 @@
   <!-- Backup / restore -->
   <div class="card" id="cBackup">
     <div class="card-title">גיבוי ושחזור</div>
-    <div class="backup-note">קובץ גיבוי נשמר לבד בתיקיית ההורדות, בשם "גיבוי נוכחות" עם התאריך והשעה. כשהסנכרון מחובר: קובץ אחד בכל כניסה, אם משהו השתנה. בלי סנכרון: אחרי כל שינוי.</div>
     <div class="backup-note" id="autoBackupLine"></div>
+    <div id="fixedBox"></div>
     <div class="backup-reminder" id="backupReminder"></div>
     <div class="btn-row">
       <button class="btn btn-primary" id="backupBtn">שמירת גיבוי</button>
@@ -1449,6 +1449,7 @@ function mergeRemote(remote){
   savePeriods({ fromSync:true });
   saveLog();
   if (logAdded) renderLog();
+  if (changed && fixedHandle) scheduleAutoBackup();
   return changed;
 }
 
@@ -3408,11 +3409,19 @@ function showBackupMsg(text, ok){
 /* ---- Backup file ----
    One builder for the manual button and for the automatic copy. */
 function two(n){ return String(n).padStart(2, '0'); }
+function backupPayload(){
+  return { app:'attendance', version:2, savedAt:new Date().toISOString(), records,
+           periods:reservePeriods, log: actionLog };
+}
+function fileBackupDone(fixed){
+  const n = Object.keys(records).length;
+  try { localStorage.setItem(AUTO_KEY, JSON.stringify({ t:new Date().toISOString(), sig:dataSignature(), n, fixed })); } catch(err){}
+  markBackupDone();
+  return n;
+}
 function downloadBackup(auto){
   const now = new Date();
-  const payload = { app:'attendance', version:2, savedAt:now.toISOString(), records,
-                    periods:reservePeriods, log: actionLog };
-  const blob = new Blob([JSON.stringify(payload)], {type:'application/json'});
+  const blob = new Blob([JSON.stringify(backupPayload())], {type:'application/json'});
   const url = URL.createObjectURL(blob);
   // dotted day.month.year, to match the Hebrew reading order of the file name
   const stamp = `${two(now.getDate())}.${two(now.getMonth()+1)}.${now.getFullYear()} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`;
@@ -3420,20 +3429,22 @@ function downloadBackup(auto){
   a.href = url; a.download = `גיבוי נוכחות ${stamp}.json`;
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 5000);
-  const count = Object.keys(records).length;
-  try { localStorage.setItem(AUTO_KEY, JSON.stringify({ t:now.toISOString(), sig:dataSignature(), n:count })); } catch(err){}
-  markBackupDone();
+  const count = fileBackupDone(false);
   renderSafety();
   return count;
 }
-document.getElementById('backupBtn').addEventListener('click', () => {
+document.getElementById('backupBtn').addEventListener('click', async () => {
+  if (fixedHandle){
+    fixedDone = false; fixedAsked = false;
+    if (await fixedBackup()){ showBackupMsg(`הקובץ הקבוע עודכן · ${daysHe(Object.keys(records).length)} ✓`, true); return; }
+  }
   const count = downloadBackup(false);
   showBackupMsg(`נשמר גיבוי של ${count} ימים ✓`, true);
   logAction(`נשמר גיבוי · ${daysHe(count)}`);
 });
 
 /* ---- Automatic backup file ----
-   Without sync: a file after every change. With sync working: one per opening, if
+   Without sync: a file after every change. With sync working: one a day, if
    anything changed, as a second copy that does not depend on GitHub. Browsers allow a download only
    right after a tap, so anything left over from last time waits for the first
    tap after opening. An empty app never writes a backup. */
@@ -3453,12 +3464,120 @@ function autoBackupDue(){
   if (!last) return true;
   if (last.sig === dataSignature()) return false;
   if (syncCfg && !syncLastError && syncCfg.last)
-    return !fileThisOpening || new Date(last.t).toDateString() !== new Date().toDateString();
+    return new Date(last.t).toDateString() !== new Date().toDateString();
   return true;
 }
-var fileThisOpening = false;   // with sync on: one file per opening is enough
-function runAutoBackup(){ if (autoReady && autoBackupDue()){ downloadBackup(true); fileThisOpening = true; } }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fileThisOpening = false; });
+function runAutoBackup(){
+  if (!autoReady) return;
+  if (fixedHandle){ fixedBackup(); return; }
+  if (autoBackupDue()) downloadBackup(true);
+}
+
+/* ---- One fixed backup file, overwritten every time ----
+   A normal download can never replace an older file, so the user picks a file once and
+   the browser remembers it (File System Access). It is rewritten on every opening and
+   after every change. Before writing, the file is read: if it holds days that are
+   missing here and were not deleted on purpose, it is not overwritten. */
+var fixedHandle = null, fixedBusy = false, fixedAgain = false, fixedDone = false, fixedAsked = false, fixedNote = '';
+const FIXED_OK = 'showSaveFilePicker' in window;
+function fixedDb(mode, run){
+  return new Promise((res, rej) => {
+    const q = indexedDB.open('attendance-files', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('h');
+    q.onerror = () => rej(q.error);
+    q.onsuccess = () => {
+      const t = q.result.transaction('h', mode), r = run(t.objectStore('h'));
+      t.oncomplete = () => { q.result.close(); res(r.result); };
+      t.onerror = () => { q.result.close(); rej(t.error); };
+    };
+  });
+}
+async function fixedBackup(){
+  if (!fixedHandle) return false;
+  if (fixedBusy){ fixedAgain = true; return false; }
+  const last = lastFileBackup();
+  if (fixedDone && last && last.sig === dataSignature()) return true;
+  fixedBusy = true;
+  let ok = false;
+  try {
+    if (await fixedHandle.queryPermission({ mode:'readwrite' }) !== 'granted'){
+      // the browser may be asked only right after a tap, and only once per opening
+      if (fixedAsked || (navigator.userActivation && !navigator.userActivation.isActive)) return false;
+      fixedAsked = true;
+      if (await fixedHandle.requestPermission({ mode:'readwrite' }) !== 'granted'){ fixedNote = 'denied'; return false; }
+    }
+    let old = null;
+    try { old = JSON.parse(await (await fixedHandle.getFile()).text()); }
+    catch(err){ if (err && err.name === 'NotFoundError') throw err; }
+    const inFile = sanitizeRecords(old && old.records && typeof old.records === 'object' ? old.records : {}).clean;
+    const missing = Object.keys(inFile).filter(d => !records[d] && !deletedDays[d]);
+    if (missing.length){
+      if (fixedNote === 'missing') return false;
+      fixedNote = 'missing';
+      if (!confirm(`בקובץ הגיבוי יש ${daysHe(missing.length)} שלא נמצאים באפליקציה.\n\nאישור - להחזיר אותם לאפליקציה.\nביטול - להשאיר את הקובץ כמו שהוא, בלי לדרוס אותו.`)) return false;
+      for (const d of missing) records[d] = inFile[d];
+      for (const x of cleanPeriods(old.periods))
+        if (!reservePeriods.some(y => y.id === x.id) && !deletedPeriods[x.id]) reservePeriods.push(x);
+      if (!saveRecords() || !savePeriods()) return false;
+      logAction(`הוחזרו מקובץ הגיבוי ${daysHe(missing.length)}`);
+      refreshAll();
+    }
+    if (!Object.keys(records).length) return false;      // an empty app never overwrites
+    const w = await fixedHandle.createWritable();
+    await w.write(JSON.stringify(backupPayload()));
+    await w.close();
+    fileBackupDone(true);
+    fixedDone = true; fixedNote = ''; ok = true;
+  } catch(err){
+    fixedNote = err && err.name === 'NotFoundError' ? 'gone' : 'failed';
+  } finally {
+    fixedBusy = false;
+    renderFixed(); renderSafety();
+    if (fixedAgain){ fixedAgain = false; scheduleAutoBackup(); }
+  }
+  return ok;
+}
+async function chooseFixedFile(){
+  if (!Object.keys(records).length){ showBackupMsg('אין עדיין נתונים לגבות. קודם מחזירים או רושמים ימים, ואז בוחרים קובץ.', false); return; }
+  let h;
+  try { h = await showSaveFilePicker({ suggestedName:'גיבוי נוכחות.json', startIn:'downloads', types:[{ description:'גיבוי נוכחות', accept:{ 'application/json':['.json'] } }] }); }
+  catch(err){ if (!err || err.name !== 'AbortError') showBackupMsg('לא ניתן לשמור במקום הזה. כדאי לבחור תיקייה אחרת.', false); return; }
+  fixedHandle = h; fixedDone = false; fixedAsked = false; fixedNote = '';
+  try { await fixedDb('readwrite', st => st.put(h, 'backup')); } catch(err){}
+  if (await fixedBackup()){
+    showBackupMsg('מעכשיו הקובץ הזה מתעדכן לבד, ולא נוצרים קבצים נוספים ✓', true);
+    logAction('נבחר קובץ גיבוי קבוע');
+  }
+}
+const FIXED_NOTES = {
+  denied:'לא ניתן אישור, ולכן הקובץ לא עודכן. האפליקציה תבקש שוב בכניסה הבאה',
+  missing:'הקובץ לא נדרס, כי יש בו ימים שלא נמצאים באפליקציה',
+  gone:'הקובץ נמחק או הועבר. צריך לבחור קובץ שוב',
+  failed:'עדכון הקובץ נכשל. צריך לבחור קובץ שוב'
+};
+function renderFixed(){
+  const el = document.getElementById('fixedBox');
+  if (fixedHandle){
+    el.innerHTML = `<div class="backup-note">קובץ קבוע: <b><bdi>${escapeHtml(fixedHandle.name)}</bdi></b>. מתעדכן בכל כניסה ואחרי כל שינוי, ודורס את הגרסה הקודמת. <span class="link-like" data-act="fixed">החלפת קובץ</span></div>` +
+      (fixedNote ? `<div class="rec-warn">${escapeHtml(FIXED_NOTES[fixedNote])}</div>` : '');
+  } else if (FIXED_OK){
+    el.innerHTML = '<div class="backup-note">עד שבוחרים קובץ קבוע, נשמר קובץ חדש פעם ביום. אחרי הבחירה מתעדכן תמיד אותו קובץ.</div><button class="btn btn-secondary" data-act="fixed">בחירת קובץ גיבוי קבוע</button>';
+  } else {
+    el.innerHTML = '<div class="backup-note">הדפדפן הזה לא מאפשר לדרוס קובץ קיים, ולכן נשמר קובץ חדש פעם ביום.' +
+      (navigator.brave ? ' ב-Brave אפשר להפעיל את זה פעם אחת: מעתיקים לשורת הכתובת <bdi>brave://flags/#file-system-access-api</bdi>, בוחרים Enabled ומפעילים את הדפדפן מחדש.' : '') + '</div>';
+  }
+}
+document.getElementById('fixedBox').addEventListener('click', e => { if (e.target.closest('[data-act="fixed"]')) chooseFixedFile(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  fixedDone = false; fixedAsked = false; if (fixedNote === 'denied') fixedNote = '';   // coming back counts as a new opening
+  if (fixedHandle) scheduleAutoBackup();
+});
+async function startFixed(){
+  if (FIXED_OK) try { fixedHandle = (await fixedDb('readonly', st => st.get('backup'))) || null; } catch(err){}
+  renderFixed(); renderSafety();
+  if (fixedHandle) scheduleAutoBackup();                 // no tap needed where the permission is kept
+}
 function scheduleAutoBackup(){
   if (!autoReady) return;
   clearTimeout(autoTimer);
@@ -3479,6 +3598,7 @@ function renderSafety(){
   const file = last ? `קובץ גיבוי אחרון: ${whenHe(last.t)}` : 'עדיין אין קובץ גיבוי';
   document.getElementById('autoBackupLine').textContent = file + (last && typeof last.n === 'number' ? ` · ${daysHe(last.n)}` : '');
   let cls, text;
+  const fileBad = fixedHandle && fixedNote;
   if (syncCfg){
     const hard = ['auth', 'norepo', 'forbidden', 'decrypt', 'badfile', 'public'].includes(syncLastError);
     const stale = !syncCfg.last || Date.now() - Date.parse(syncCfg.last) > 3 * DAY_MS;
@@ -3487,8 +3607,10 @@ function renderSafety(){
     else if (stale){ cls = 'bad'; text = syncCfg.last ? `לא גובה בסנכרון מאז ${whenHe(syncCfg.last)} · ${file}` : `הסנכרון עוד לא הצליח · ${file}`; }
     else if (syncLastError){ cls = 'mid'; text = `סונכרן ${whenHe(syncCfg.last)} · שינויים חדשים יגובו כשיהיה חיבור`; }
     else if (count && !last){ cls = 'mid'; text = `בגיטהאב: ${whenHe(syncCfg.last)} · קובץ במכשיר: עוד לא נשמר, יישמר בלחיצה הבאה`; }
-    else { cls = 'ok'; text = `הכול מגובה · בגיטהאב: ${whenHe(syncCfg.last)}` + (last ? ` · קובץ בהורדות: ${whenHe(last.t)}` : ''); }
+    else if (fileBad){ cls = 'mid'; text = `בגיטהאב: ${whenHe(syncCfg.last)} · קובץ במכשיר: ${FIXED_NOTES[fixedNote]}`; }
+    else { cls = 'ok'; text = `הכול מגובה · בגיטהאב: ${whenHe(syncCfg.last)}` + (last ? ` · ${fixedHandle ? 'קובץ קבוע' : 'קובץ בהורדות'}: ${whenHe(last.t)}` : ''); }
   } else if (!count){ cls = 'bad'; text = 'אין נתונים, והסנכרון לא מחובר'; }
+  else if (fileBad){ cls = 'bad'; text = `${FIXED_NOTES[fixedNote]} · הסנכרון לא מחובר`; }
   else if (last){ cls = 'mid'; text = `${file} · הסנכרון לא מחובר`; }
   else { cls = 'bad'; text = 'הנתונים עדיין לא מגובים'; }
   el.className = 'safety safety-' + cls;
@@ -3518,7 +3640,7 @@ document.getElementById('emptyFileBtn').addEventListener('click', () => document
 })();
 
 /* ---- Version ---- */
-const APP_VERSION = '2.3', APP_DATE = '27/12/2026';
+const APP_VERSION = '2.4', APP_DATE = '27/12/2026';
 async function checkVersion(){
   const el = document.getElementById('verLine');
   const mine = `גרסה ${APP_VERSION} · ${APP_DATE}`;
@@ -3739,6 +3861,7 @@ document.getElementById('calNext').addEventListener('click', () => {
   // sync after the first tap, and it needs a local file as well
   document.addEventListener('click', scheduleAutoBackup);
   renderSync();
+  startFixed();
   checkVersion();
   syncReady = true;
   if (syncCfg) runSync();
