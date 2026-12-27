@@ -706,8 +706,10 @@
 
     .cols{display:flex;align-items:flex-start;gap:18px;}
     .col{flex:1 1 0;min-width:0;}
-    .col-side{display:flex;flex-direction:column;}
-    .cal-card{order:-1;}            /* calendar to the top of the left column */
+    /* the two long lists scroll inside their own cards, so the columns stay even */
+    #recordsList,#logList{overflow-y:auto;padding-inline-end:6px;}
+    #recordsList{max-height:460px;}
+    #logList{max-height:260px;}
     .card{padding:16px 18px;margin-bottom:18px;}
     .card-title{font-size:13px;}
 
@@ -787,7 +789,7 @@
   <div class="col col-main">
 
   <!-- Today card -->
-  <div class="card">
+  <div class="card" id="cToday">
     <div class="today-row">
       <div>
         <div class="today-greg" id="todayGreg"></div>
@@ -799,14 +801,14 @@
   </div>
 
   <!-- Monthly summary -->
-  <div class="card">
+  <div class="card" id="cSummary">
     <div class="card-title">סיכום חודשי</div>
     <input type="month" id="summaryMonth">
     <div class="totals" id="summaryTotals"></div>
   </div>
 
   <!-- Entry form -->
-  <div class="card">
+  <div class="card" id="cForm">
     <div class="card-title">רישום יום</div>
 
     <label for="dateInput">תאריך</label>
@@ -869,7 +871,7 @@
   <div class="col col-side">
 
   <!-- Records list -->
-  <div class="card">
+  <div class="card" id="cRecords">
     <div class="card-title">ימים שנרשמו</div>
     <div class="records-scope" id="recordsScope"></div>
     <div id="recordsList"></div>
@@ -877,7 +879,7 @@
   </div>
 
   <!-- Export -->
-  <div class="card">
+  <div class="card" id="cExport">
     <div class="card-title">ייצוא דוח</div>
     <label for="exportMonth">חודש</label>
     <input type="month" id="exportMonth">
@@ -902,7 +904,7 @@
   </div>
 
   <!-- Backup / restore -->
-  <div class="card">
+  <div class="card" id="cBackup">
     <div class="card-title">גיבוי ושחזור</div>
     <div class="backup-note">קובץ גיבוי נשמר לבד בתיקיית ההורדות אחרי כל שינוי. כשהסנכרון מחובר מספיק קובץ אחד ביום. אפשר גם לשמור ידנית.</div>
     <div class="backup-note" id="autoBackupLine"></div>
@@ -942,7 +944,7 @@
   </div>
 
   <!-- Reserve duty periods -->
-  <div class="card">
+  <div class="card" id="cReserve">
     <div class="card-title">תקופות מילואים</div>
     <div class="backup-note">כל יום בטווח יירשם כיום מילואים וייחסם לעריכה. ימים שכבר נרשמו יישארו כמו שהם.</div>
     <div class="row2">
@@ -961,7 +963,7 @@
   </div>
 
   <!-- Clients -->
-  <div class="card">
+  <div class="card" id="cClients">
     <div class="card-title">לקוחות וסוגי עבודה</div>
     <div class="records-scope" id="clientsScope"></div>
     <div class="backup-note">שינוי שם מעדכן את כל הימים שנרשמו. שם שכבר קיים ימזג את השניים.</div>
@@ -981,7 +983,7 @@
   </div>
 
   <!-- Activity log -->
-  <div class="card">
+  <div class="card" id="cLog">
     <div class="card-title">יומן פעולות</div>
     <div class="backup-note">כל שמירה, מחיקה, שינוי שם, תקופת מילואים, גיבוי וייצוא נרשמים כאן, מהחדש לישן. נשמר במכשיר בלבד.</div>
     <div id="logList"></div>
@@ -989,7 +991,7 @@
   </div>
 
   <!-- Monthly calendar -->
-  <div class="card cal-card">
+  <div class="card cal-card" id="cCal">
     <div class="card-title">לוח חודשי</div>
     <div class="cal-header">
       <button class="cal-nav" id="calPrev" aria-label="חודש קודם">‹</button>
@@ -3494,8 +3496,26 @@ document.getElementById('safety').addEventListener('click', goToSync);
 document.getElementById('emptySyncBtn').addEventListener('click', goToSync);
 document.getElementById('emptyFileBtn').addEventListener('click', () => document.getElementById('restoreFile').click());
 
+/* ---- Desktop: cards split between the two sides ----
+   Right: writing and output. Left: looking at the month. On a phone every card
+   goes back to its original place, so the order there never changes. */
+(function deskLayout(){
+  const RIGHT = ['cToday', 'cForm', 'cReserve', 'cExport', 'cBackup', 'syncCard'];
+  const LEFT  = ['cCal', 'cSummary', 'cRecords', 'cClients', 'cLog'];
+  const el = id => document.getElementById(id);
+  const main = document.querySelector('.col-main'), side = document.querySelector('.col-side');
+  const phone = [main, side].map(c => [c, [...c.children]]);
+  const wide = window.matchMedia('(min-width:1000px)');
+  const place = () => {
+    if (wide.matches){ main.append(...RIGHT.map(el)); side.append(...LEFT.map(el)); }
+    else for (const [c, cards] of phone) c.append(...cards);
+  };
+  place();
+  wide.addEventListener('change', place);
+})();
+
 /* ---- Version ---- */
-const APP_VERSION = '2.1', APP_DATE = '27/12/2026';
+const APP_VERSION = '2.2', APP_DATE = '27/12/2026';
 async function checkVersion(){
   const el = document.getElementById('verLine');
   const mine = `גרסה ${APP_VERSION} · ${APP_DATE}`;
