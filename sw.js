@@ -1,7 +1,7 @@
 // Keeps a copy of the app on the device so it opens without internet.
 // Network first (short wait), then the saved copy - so updates arrive by themselves.
 // The user's data is never touched here: it lives in the browser storage only.
-const VERSION = 'attendance-2.4';
+const VERSION = 'attendance-2.5';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();

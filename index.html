@@ -1457,13 +1457,23 @@ function mergeRemote(remote){
 function scheduleSync(delay){
   if (!syncCfg || !syncReady) return;
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(runSync, delay == null ? 500 : delay);
+  syncTimer = setTimeout(() => runSync(), delay == null ? 500 : delay);
 }
-async function runSync(){
+/* While the app is open - on a computer also when it is minimized - it looks every two
+   minutes for what the other device wrote, and the fixed file here is rewritten with it.
+   Never while a day is being typed, so nothing unsaved is replaced. */
+var formTyped = false;
+document.getElementById('cForm').addEventListener('input', e => { if (e.target.id !== 'dateInput') formTyped = true; });
+setInterval(() => {
+  if (!syncCfg || !syncReady || syncBusy || formTyped || navigator.onLine === false) return;
+  if (document.hidden && !window.matchMedia('(min-width:1000px), (hover:hover) and (pointer:fine)').matches) return;
+  runSync(true);
+}, 120000);
+async function runSync(quiet){
   if (!syncCfg) return;
   if (syncBusy){ syncAgain = true; return; }
   if (navigator.onLine === false){ syncLastError = 'offline'; renderSync(); return; }
-  syncBusy = true; renderSync();
+  syncBusy = true; if (quiet !== true) renderSync();
   try {
     let done = false;
     for (let attempt = 0; attempt < 4 && !done; attempt++){
@@ -2100,6 +2110,7 @@ function fillForm(dateStr, rec){
   notice.style.display = 'none'; notice.innerHTML = '';
 }
 function resetFormKeepDate(){
+  formTyped = false;
   editingDate = null;
   document.getElementById('homeHours').value = '';
   document.getElementById('vacReason').value = '';
@@ -3492,6 +3503,15 @@ function fixedDb(mode, run){
     };
   });
 }
+/* A browser that never answers must not leave the file silently stale: every step has a
+   time limit, and the step that got stuck is named on the screen. */
+var fixedPerm = '', fixedStep = '', fixedError = '';
+function inTime(step, promise, ms){
+  fixedStep = step;
+  let timer;
+  return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error(step), { name:'Stuck' })), ms); })])
+    .finally(() => clearTimeout(timer));
+}
 async function fixedBackup(){
   if (!fixedHandle) return false;
   if (fixedBusy){ fixedAgain = true; return false; }
@@ -3500,15 +3520,22 @@ async function fixedBackup(){
   fixedBusy = true;
   let ok = false;
   try {
-    if (await fixedHandle.queryPermission({ mode:'readwrite' }) !== 'granted'){
+    fixedPerm = await inTime('בדיקת האישור', fixedHandle.queryPermission({ mode:'readwrite' }), 6000);
+    if (fixedPerm !== 'granted'){
       // the browser may be asked only right after a tap, and only once per opening
-      if (fixedAsked || (navigator.userActivation && !navigator.userActivation.isActive)) return false;
+      if (fixedAsked || (navigator.userActivation && !navigator.userActivation.isActive)){
+        if (!fixedNote) fixedNote = 'wait';
+        return false;
+      }
       fixedAsked = true;
-      if (await fixedHandle.requestPermission({ mode:'readwrite' }) !== 'granted'){ fixedNote = 'denied'; return false; }
+      fixedNote = 'asking'; renderSafety();
+      fixedPerm = await inTime('בקשת האישור', fixedHandle.requestPermission({ mode:'readwrite' }), 25000);
+      if (fixedPerm !== 'granted'){ fixedNote = 'denied'; return false; }
+      fixedNote = '';
     }
     let old = null;
-    try { old = JSON.parse(await (await fixedHandle.getFile()).text()); }
-    catch(err){ if (err && err.name === 'NotFoundError') throw err; }
+    try { old = JSON.parse(await inTime('קריאת הקובץ', fixedHandle.getFile().then(f => f.text()), 10000)); }
+    catch(err){ if (err && (err.name === 'NotFoundError' || err.name === 'Stuck')) throw err; }
     const inFile = sanitizeRecords(old && old.records && typeof old.records === 'object' ? old.records : {}).clean;
     const missing = Object.keys(inFile).filter(d => !records[d] && !deletedDays[d]);
     if (missing.length){
@@ -3523,15 +3550,23 @@ async function fixedBackup(){
       refreshAll();
     }
     if (!Object.keys(records).length) return false;      // an empty app never overwrites
-    const w = await fixedHandle.createWritable();
-    await w.write(JSON.stringify(backupPayload()));
-    await w.close();
+    await inTime('כתיבת הקובץ', (async () => {
+      const w = await fixedHandle.createWritable();
+      await w.write(JSON.stringify(backupPayload()));
+      await w.close();
+    })(), 20000);
     fileBackupDone(true);
     fixedDone = true; fixedNote = ''; ok = true;
   } catch(err){
-    fixedNote = err && err.name === 'NotFoundError' ? 'gone' : 'failed';
+    fixedNote = err && err.name === 'NotFoundError' ? 'gone' : err && err.name === 'Stuck' ? 'stuck' : 'failed';
+    fixedError = fixedStep + (err && err.name && err.name !== 'Stuck' ? ' · ' + err.name : '');
   } finally {
     fixedBusy = false;
+    // the fixed file could not be written: a separate copy still goes to the downloads, once a week
+    // with sync and once a day without it, so there is always a second backup
+    const f = lastFileBackup();
+    if (['denied', 'stuck', 'failed', 'gone'].includes(fixedNote) && Object.keys(records).length &&
+        (!f || (f.sig !== dataSignature() && Date.now() - Date.parse(f.t) > (syncCfg && syncCfg.last && !syncLastError ? 7 : 1) * DAY_MS))) downloadBackup(true);
     renderFixed(); renderSafety();
     if (fixedAgain){ fixedAgain = false; scheduleAutoBackup(); }
   }
@@ -3550,16 +3585,22 @@ async function chooseFixedFile(){
   }
 }
 const FIXED_NOTES = {
-  denied:'לא ניתן אישור, ולכן הקובץ לא עודכן. האפליקציה תבקש שוב בכניסה הבאה',
+  asking:'מחכה לאישור שלך בחלון של הדפדפן',
+  stuck:'הדפדפן לא הגיב, ולכן לא עודכן',
+  wait:'עוד לא עודכן בכניסה הזאת. לחיצה כאן מעדכנת',
+  denied:'לא ניתן אישור, ולכן לא עודכן. לחיצה כאן מבקשת שוב',
   missing:'הקובץ לא נדרס, כי יש בו ימים שלא נמצאים באפליקציה',
   gone:'הקובץ נמחק או הועבר. צריך לבחור קובץ שוב',
   failed:'עדכון הקובץ נכשל. צריך לבחור קובץ שוב'
 };
+function fixedText(){
+  return FIXED_NOTES[fixedNote] + (fixedNote === 'stuck' || fixedNote === 'failed' ? ` (${fixedError})` : '');
+}
 function renderFixed(){
   const el = document.getElementById('fixedBox');
   if (fixedHandle){
     el.innerHTML = `<div class="backup-note">קובץ קבוע: <b><bdi>${escapeHtml(fixedHandle.name)}</bdi></b>. מתעדכן בכל כניסה ואחרי כל שינוי, ודורס את הגרסה הקודמת. <span class="link-like" data-act="fixed">החלפת קובץ</span></div>` +
-      (fixedNote ? `<div class="rec-warn">${escapeHtml(FIXED_NOTES[fixedNote])}</div>` : '');
+      (fixedNote ? `<div class="rec-warn">${escapeHtml(fixedText())}</div>` : '');
   } else if (FIXED_OK){
     el.innerHTML = '<div class="backup-note">עד שבוחרים קובץ קבוע, נשמר קובץ חדש פעם ביום. אחרי הבחירה מתעדכן תמיד אותו קובץ.</div><button class="btn btn-secondary" data-act="fixed">בחירת קובץ גיבוי קבוע</button>';
   } else {
@@ -3570,7 +3611,7 @@ function renderFixed(){
 document.getElementById('fixedBox').addEventListener('click', e => { if (e.target.closest('[data-act="fixed"]')) chooseFixedFile(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  fixedDone = false; fixedAsked = false; if (fixedNote === 'denied') fixedNote = '';   // coming back counts as a new opening
+  fixedDone = false; fixedAsked = false; if (['denied', 'wait', 'stuck'].includes(fixedNote)) fixedNote = '';   // coming back counts as a new opening
   if (fixedHandle) scheduleAutoBackup();
 });
 async function startFixed(){
@@ -3607,17 +3648,20 @@ function renderSafety(){
     else if (stale){ cls = 'bad'; text = syncCfg.last ? `לא גובה בסנכרון מאז ${whenHe(syncCfg.last)} · ${file}` : `הסנכרון עוד לא הצליח · ${file}`; }
     else if (syncLastError){ cls = 'mid'; text = `סונכרן ${whenHe(syncCfg.last)} · שינויים חדשים יגובו כשיהיה חיבור`; }
     else if (count && !last){ cls = 'mid'; text = `בגיטהאב: ${whenHe(syncCfg.last)} · קובץ במכשיר: עוד לא נשמר, יישמר בלחיצה הבאה`; }
-    else if (fileBad){ cls = 'mid'; text = `בגיטהאב: ${whenHe(syncCfg.last)} · קובץ במכשיר: ${FIXED_NOTES[fixedNote]}`; }
-    else { cls = 'ok'; text = `הכול מגובה · בגיטהאב: ${whenHe(syncCfg.last)}` + (last ? ` · ${fixedHandle ? 'קובץ קבוע' : 'קובץ בהורדות'}: ${whenHe(last.t)}` : ''); }
+    else if (fileBad){ cls = 'mid'; text = `בגיטהאב: ${whenHe(syncCfg.last)} · קובץ במכשיר: ${fixedText()}`; }
+    else { cls = 'ok'; text = `הכול מגובה · בגיטהאב: ${whenHe(syncCfg.last)}` + (last ? ` · ${last.fixed ? 'קובץ קבוע' : 'קובץ בהורדות'}: ${whenHe(last.t)}` : ''); }
   } else if (!count){ cls = 'bad'; text = 'אין נתונים, והסנכרון לא מחובר'; }
-  else if (fileBad){ cls = 'bad'; text = `${FIXED_NOTES[fixedNote]} · הסנכרון לא מחובר`; }
+  else if (fileBad){ cls = 'bad'; text = `${fixedText()} · הסנכרון לא מחובר`; }
   else if (last){ cls = 'mid'; text = `${file} · הסנכרון לא מחובר`; }
   else { cls = 'bad'; text = 'הנתונים עדיין לא מגובים'; }
   el.className = 'safety safety-' + cls;
   el.textContent = text;
 }
 function goToSync(){ document.getElementById('syncCard').scrollIntoView({ behavior:'smooth', block:'start' }); }
-document.getElementById('safety').addEventListener('click', goToSync);
+document.getElementById('safety').addEventListener('click', () => {
+  if (fixedHandle && ['wait', 'denied', 'stuck', 'failed'].includes(fixedNote)){ fixedAsked = false; fixedBackup(); }
+  else goToSync();
+});
 document.getElementById('emptySyncBtn').addEventListener('click', goToSync);
 document.getElementById('emptyFileBtn').addEventListener('click', () => document.getElementById('restoreFile').click());
 
@@ -3640,7 +3684,7 @@ document.getElementById('emptyFileBtn').addEventListener('click', () => document
 })();
 
 /* ---- Version ---- */
-const APP_VERSION = '2.4', APP_DATE = '27/12/2026';
+const APP_VERSION = '2.5', APP_DATE = '28/12/2026';
 async function checkVersion(){
   const el = document.getElementById('verLine');
   const mine = `גרסה ${APP_VERSION} · ${APP_DATE}`;
@@ -3859,7 +3903,10 @@ document.getElementById('calNext').addEventListener('click', () => {
   autoReady = true;
   // every tap, not only the first: on a newly connected device the data arrives from
   // sync after the first tap, and it needs a local file as well
-  document.addEventListener('click', scheduleAutoBackup);
+  document.addEventListener('click', () => {
+    if (fixedHandle && fixedPerm === 'prompt' && !fixedAsked && !fixedBusy) fixedBackup();   // ask straight from the tap
+    else scheduleAutoBackup();
+  });
   renderSync();
   startFixed();
   checkVersion();
