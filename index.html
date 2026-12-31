@@ -2301,19 +2301,23 @@ function renderRecords(){
     if (it.date) return recRowHtml(it.date);
     const g = it.group;
     if (g.dates.length === 1) return recRowHtml(g.dates[0]);
-    const newest = g.dates[0], oldest = g.dates[g.dates.length - 1];
     const open = openReserveGroups.has(g.key);
     // days of the same period that have their own row (work, hours, text)
     const pid = g.key.startsWith('p:') ? g.key.slice(2) : null;
-    const detailed = pid ? dates.filter(d => records[d].period === pid && !isPlainReserve(records[d])).length : 0;
+    const apart = pid ? dates.filter(d => records[d].period === pid && isReserve(records[d]) && !isPlainReserve(records[d])) : [];
+    const detailed = apart.length;
+    // the heading covers every reserve day of the period, so it matches the periods card
+    const span = [...g.dates, ...apart].sort();
+    const first = span[0], last = span[span.length - 1];
+    const what = apart.every(d => records[d].type === 'work' || records[d].homeHours > 0) ? 'עם עבודה' : 'עם עבודה או פירוט';
     return `
       <div class="rec rec-group">
         <div class="rec-main">
-          <div class="rec-date">${formatGregHe(oldest)} – ${formatGregHe(newest)}</div>
-          <div class="rec-sub">${shortHeb(oldest)} – ${shortHeb(newest)} · ${daysHe(g.dates.length)}</div>
+          <div class="rec-date">${formatGregHe(first)} – ${formatGregHe(last)} · ${span.length} ימי מילואים</div>
+          <div class="rec-sub">${shortHeb(first)} – ${shortHeb(last)}</div>
           <span class="tag tag-reserve">${escapeHtml(TYPE_LABELS.reserve)}</span>
-          ${detailed ? `<div class="rec-line">${detailed === 1 ? 'יום אחד עם עבודה בתקופה מופיע' : detailed + ' ימים עם עבודה בתקופה מופיעים'} בנפרד</div>` : ''}
-          <div class="rec-line"><span class="link-like" data-act="toggle-group" data-key="${escapeHtml(g.key)}">${open ? 'הסתרת הימים ▴' : 'הצגת הימים ▾'}</span></div>
+          ${detailed ? `<div class="rec-line">${g.dates.length} ימים של מילואים בלבד · ${detailed === 1 ? `יום אחד ${what}, מופיע` : `${detailed} ימים ${what}, מופיעים`} בנפרד</div>` : ''}
+          <div class="rec-line"><span class="link-like" data-act="toggle-group" data-key="${escapeHtml(g.key)}">${open ? 'הסתרת הימים ▴' : (detailed ? `הצגת ${g.dates.length} הימים ▾` : 'הצגת הימים ▾')}</span></div>
         </div>
       </div>
       ${open ? `<div class="rec-group-days">${g.dates.map(recRowHtml).join('')}</div>` : ''}`;
@@ -3684,7 +3688,7 @@ document.getElementById('emptyFileBtn').addEventListener('click', () => document
 })();
 
 /* ---- Version ---- */
-const APP_VERSION = '2.5', APP_DATE = '28/12/2026';
+const APP_VERSION = '2.6', APP_DATE = '31/12/2026';
 async function checkVersion(){
   const el = document.getElementById('verLine');
   const mine = `גרסה ${APP_VERSION} · ${APP_DATE}`;
